@@ -1,28 +1,85 @@
 ---
 import '../styles/global.css';
 import '../styles/pages.css';
+import { ClientRouter } from 'astro:transitions';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import MusicPlayer from '../components/MusicPlayer.astro';
 import SearchOverlay from '../components/SearchOverlay.astro';
 import { SITE } from '../consts';
 
+export interface ArticleMeta {
+  published: string;
+  modified?: string;
+  section?: string;
+  tags?: string[];
+  breadcrumb?: Array<{ name: string; url: string }>;
+}
+
 export interface Props {
   title?: string;
   description?: string;
   active?: string;
   hideMusicMobile?: boolean;
+  article?: ArticleMeta | null;
+  ogImage?: string;
 }
 
 const {
   title,
   description = SITE.description,
   active = '',
-  hideMusicMobile = false
+  hideMusicMobile = false,
+  article = null,
+  ogImage = '/og/default.png'
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${SITE.title}` : `${SITE.title} · ${SITE.subtitle}`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
+const ogImageUrl = new URL(ogImage, Astro.site ?? SITE.url).href;
+
+const siteLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.title,
+  description: SITE.description,
+  url: SITE.url,
+  inLanguage: 'zh-CN'
+};
+
+const articleLd = article
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: title,
+      description,
+      datePublished: article.published,
+      dateModified: article.modified ?? article.published,
+      inLanguage: 'zh-CN',
+      mainEntityOfPage: canonical.href,
+      author: { '@type': 'Person', name: SITE.author, url: SITE.url },
+      publisher: { '@type': 'Person', name: SITE.author, url: SITE.url },
+      articleSection: article.section,
+      keywords: (article.tags ?? []).join(',')
+    }
+  : null;
+
+const breadcrumbLd =
+  article && article.breadcrumb && article.breadcrumb.length
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: article.breadcrumb.map((crumb, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: crumb.name,
+          item: crumb.url
+        }))
+      }
+    : null;
+
+const jsonLd = [siteLd, articleLd, breadcrumbLd].filter(Boolean);
+const jsonLdText = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -37,16 +94,31 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
     <meta name="theme-color" content="#05070C" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={article ? 'article' : 'website'} />
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {article && <meta property="article:published_time" content={article.published} />}
+    {article?.modified && <meta property="article:modified_time" content={article.modified} />}
+    {article?.section && <meta property="article:section" content={article.section} />}
+    {article?.tags?.map((tag) => <meta property="article:tag" content={tag} />)}
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    <ClientRouter />
+
+    <script type="application/ld+json" is:inline set:html={jsonLdText} />
 
     <script is:inline>
       try {
@@ -56,12 +128,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
     </script>
   </head>
   <body>
-    <canvas id="stars" aria-hidden="true"></canvas>
+    <canvas id="stars" aria-hidden="true" transition:persist="stars"></canvas>
     <Header active={active} />
     <slot />
     <Footer />
     <MusicPlayer hideOnMobile={hideMusicMobile} />
     <SearchOverlay />
+    <button class="to-top" id="toTop" type="button" aria-label="返回顶部">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+    </button>
     <script>
       import '../scripts/site.js';
     </script>

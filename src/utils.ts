@@ -64,8 +64,12 @@ export function totalWords(posts: Post[]): number {
 }
 
 export function daysSince(dateString: string): number {
-  const start = new Date(dateString).getTime();
-  return Math.max(1, Math.floor((Date.now() - start) / 86400000));
+  // 按本地日历日计算，起点当天记为第 1 天
+  const [y, m, d] = dateString.split('-').map(Number);
+  const start = Date.UTC(y, m - 1, d);
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(1, Math.floor((today - start) / 86400000) + 1);
 }
 
 export const COVERS: Array<[string, string]> = [
@@ -88,4 +92,21 @@ export function categoryHref(category: string): string {
 
 export function tagHref(tag: string): string {
   return `/tags/${encodeURIComponent(tag)}/`;
+}
+
+/** 相关文章：按共享标签数与同分类打分，不足时用最近文章补齐 */
+export function relatedPosts(posts: Post[], current: Post, limit = 3): Post[] {
+  const tags = new Set(current.data.tags);
+  const scored = posts
+    .filter((p) => p.id !== current.id)
+    .map((p) => {
+      const shared = p.data.tags.filter((t) => tags.has(t)).length;
+      const sameCat = p.data.category === current.data.category ? 1 : 0;
+      return { post: p, score: shared * 2 + sameCat };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score || b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf()
+    );
+  return scored.slice(0, limit).map((row) => row.post);
 }

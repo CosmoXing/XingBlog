@@ -10,7 +10,7 @@ const first = MUSIC.tracks[0];
 const hasAudio = MUSIC.tracks.some((track) => track.src);
 ---
 
-<div class:list={['music', { 'music-reading': hideOnMobile }]}>
+<div class:list={['music', { 'music-reading': hideOnMobile }]} transition:persist="music">
   <div class="disc-wrap">
     <div class="panel" id="musicPanel">
       <div class="panel-head">

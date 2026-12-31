@@ -1,42 +1,78 @@
-/* global document, window, localStorage, fetch, performance, IntersectionObserver, navigator */
+/* global document, window, localStorage, fetch, performance, IntersectionObserver, navigator, MutationObserver, CustomEvent */
 
 const root = document.documentElement;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-/* ---------- theme ---------- */
+/* 幂等绑定：同一元素只绑一次（persist 元素跨页保留时不会重复绑定） */
+function markBound(el) {
+  if (!el || el.dataset.cxBound) return false;
+  el.dataset.cxBound = '1';
+  return true;
+}
+
+/* ---------- theme（模块级一次） ---------- */
 try {
   const savedTheme = localStorage.getItem('cx-theme');
   if (savedTheme) root.dataset.theme = savedTheme;
 } catch (e) {}
 
-const themeBtn = document.getElementById('themeBtn');
-if (themeBtn) {
-  themeBtn.addEventListener('click', () => {
-    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
-    root.dataset.theme = next;
-    try {
-      localStorage.setItem('cx-theme', next);
-    } catch (e) {}
+function setTheme(next) {
+  root.dataset.theme = next;
+  try {
+    localStorage.setItem('cx-theme', next);
+  } catch (e) {}
+  window.dispatchEvent(new CustomEvent('cx-theme', { detail: next }));
+}
+
+/* ---------- live time values (build-time snapshot -> client refresh) ---------- */
+function refreshLiveTime() {
+  document.querySelectorAll('[data-current-year]').forEach((el) => {
+    el.textContent = String(new Date().getFullYear());
+  });
+  const dayEl = document.getElementById('siteDays');
+  if (dayEl && dayEl.dataset.start) {
+    const [y, m, d] = dayEl.dataset.start.split('-').map(Number);
+    const start = Date.UTC(y, m - 1, d);
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    dayEl.textContent = String(Math.max(1, Math.floor((today - start) / 86400000) + 1));
+  }
+}
+
+/* ---------- scroll / progress（模块级一次，引用随页面刷新） ---------- */
+const ui = { nav: null, progress: null, tocBar: null, toTop: null };
+
+function refreshUiRefs() {
+  ui.nav = document.getElementById('nav');
+  ui.progress = document.getElementById('progress');
+  ui.tocBar = document.querySelector('.toc-bar i');
+  ui.toTop = document.getElementById('toTop');
+}
+
+function onScroll() {
+  if (ui.nav) ui.nav.classList.toggle('scrolled', window.scrollY > 14);
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
+  if (ui.progress) ui.progress.style.width = pct + '%';
+  if (ui.tocBar) ui.tocBar.style.width = pct + '%';
+  if (ui.toTop) ui.toTop.classList.toggle('show', window.scrollY > 640);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+
+/* ---------- theme button ---------- */
+function initThemeButton() {
+  const btn = document.getElementById('themeBtn');
+  if (!markBound(btn)) return;
+  btn.addEventListener('click', () => {
+    setTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
   });
 }
 
-/* ---------- nav / progress ---------- */
-const nav = document.getElementById('nav');
-const progress = document.getElementById('progress');
-
-function onScroll() {
-  if (nav) nav.classList.toggle('scrolled', window.scrollY > 14);
-  if (progress) {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    progress.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
-  }
-}
-window.addEventListener('scroll', onScroll, { passive: true });
-onScroll();
-
 /* ---------- mobile menu ---------- */
-const menuBtn = document.getElementById('menuBtn');
-const mobileMenu = document.getElementById('mobileMenu');
-if (menuBtn && mobileMenu) {
+function initMobileMenu() {
+  const menuBtn = document.getElementById('menuBtn');
+  const mobileMenu = document.getElementById('mobileMenu');
+  if (!menuBtn || !mobileMenu || !markBound(menuBtn)) return;
   menuBtn.addEventListener('click', () => {
     const open = mobileMenu.classList.toggle('open');
     menuBtn.setAttribute('aria-expanded', String(open));
@@ -46,14 +82,22 @@ if (menuBtn && mobileMenu) {
   });
 }
 
-/* ---------- starfield ---------- */
-const canvas = document.getElementById('stars');
-if (canvas) {
+/* ---------- starfield（canvas 持久，仅初始化一次） ---------- */
+function initStars() {
+  const canvas = document.getElementById('stars');
+  if (!canvas || canvas.dataset.cxInit) return;
+  canvas.dataset.cxInit = '1';
+
   const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const MAX_STARS = 260;
   let w = 0;
   let h = 0;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let rafId = 0;
   let stars = [];
+  let shooting = null;
+  let nextShot = 0;
+  let resizeTimer = 0;
 
   function resize() {
     w = window.innerWidth;
@@ -63,7 +107,7 @@ if (canvas) {
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.round((w * h) / 17000);
+    const count = Math.min(MAX_STARS, Math.round((w * h) / 17000));
     stars = [];
     for (let i = 0; i < count; i++) {
       stars.push({
@@ -75,21 +119,23 @@ if (canvas) {
         p: Math.random() * Math.PI * 2
       });
     }
+    shooting = null;
+    nextShot = performance.now() + 7000;
   }
 
-  let shooting = null;
-  let nextShot = performance.now() + 7000;
-
   function draw(t) {
+    rafId = 0;
     ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#CEE9FF';
     for (const s of stars) {
       let alpha = s.a + Math.sin(t * s.s + s.p) * 0.15;
       if (alpha < 0.05) alpha = 0.05;
+      ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, 6.2832);
-      ctx.fillStyle = 'rgba(206,233,255,' + alpha.toFixed(3) + ')';
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
     if (!shooting && t > nextShot) {
       shooting = {
         x: Math.random() * w * 0.55 + w * 0.25,
@@ -114,17 +160,53 @@ if (canvas) {
       ctx.stroke();
       if (shooting.len > 280) shooting = null;
     }
-    window.requestAnimationFrame(draw);
+    rafId = window.requestAnimationFrame(draw);
+  }
+
+  function shouldRun() {
+    return !document.hidden && !reduceMotion.matches && root.dataset.theme !== 'light';
+  }
+
+  function sync() {
+    if (shouldRun()) {
+      if (!rafId) rafId = window.requestAnimationFrame(draw);
+    } else {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      ctx.clearRect(0, 0, w, h);
+    }
   }
 
   resize();
-  window.addEventListener('resize', resize);
-  window.requestAnimationFrame(draw);
+  sync();
+
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      resize();
+      sync();
+    }, 200);
+  });
+  document.addEventListener('visibilitychange', sync);
+  if (typeof reduceMotion.addEventListener === 'function') {
+    reduceMotion.addEventListener('change', sync);
+  }
+  new MutationObserver(sync).observe(root, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  });
 }
 
 /* ---------- reveal ---------- */
-const reveals = document.querySelectorAll('[data-reveal]');
-if ('IntersectionObserver' in window && reveals.length) {
+function initReveal() {
+  const reveals = document.querySelectorAll('[data-reveal]');
+  if (!reveals.length) return;
+  if (!('IntersectionObserver' in window)) {
+    reveals.forEach((el) => el.classList.add('in'));
+    return;
+  }
   const io = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -136,56 +218,146 @@ if ('IntersectionObserver' in window && reveals.length) {
     },
     { rootMargin: '0px 0px -8% 0px', threshold: 0.08 }
   );
-  reveals.forEach((el) => io.observe(el));
-} else {
-  reveals.forEach((el) => el.classList.add('in'));
+  reveals.forEach((el) => {
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.96) {
+      el.classList.add('in');
+    } else {
+      io.observe(el);
+    }
+  });
 }
 
-/* ---------- search ---------- */
-const overlay = document.getElementById('overlay');
-const input = document.getElementById('searchInput');
-const results = document.getElementById('searchResults');
+/* ---------- search（模块级状态 + 幂等绑定） ---------- */
 let searchIndex = null;
+let searchList = [];
+let activeIdx = -1;
+let lastFocus = null;
+let searchTimer = 0;
 
 function loadSearchIndex() {
   if (searchIndex) return Promise.resolve(searchIndex);
   return fetch('/search.json')
-    .then((res) => res.json())
+    .then((res) => {
+      if (!res.ok) throw new Error('search index ' + res.status);
+      return res.json();
+    })
     .then((data) => {
       searchIndex = data;
       return data;
     });
 }
 
-function renderSearch(query) {
-  if (!results) return;
-  const q = (query || '').trim().toLowerCase();
-  const list = (searchIndex || []).filter((item) => {
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      item.tags.join(' ').toLowerCase().includes(q)
-    );
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => {
+    if (ch === '&') return '&amp;';
+    if (ch === '<') return '&lt;';
+    if (ch === '>') return '&gt;';
+    if (ch === '"') return '&quot;';
+    return '&#39;';
   });
-  if (!list.length) {
+}
+
+function highlightText(text, q) {
+  const raw = String(text);
+  if (!q) return escapeHtml(raw);
+  const lower = raw.toLowerCase();
+  const needle = q.toLowerCase();
+  let out = '';
+  let i = 0;
+  while (i < raw.length) {
+    const hit = lower.indexOf(needle, i);
+    if (hit === -1) {
+      out += escapeHtml(raw.slice(i));
+      break;
+    }
+    out += escapeHtml(raw.slice(i, hit)) + '<mark>' + escapeHtml(raw.slice(hit, hit + q.length)) + '</mark>';
+    i = hit + q.length;
+  }
+  return out;
+}
+
+function buildSnippet(content, q) {
+  const idx = content.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return '';
+  const from = Math.max(0, idx - 24);
+  const to = Math.min(content.length, idx + q.length + 48);
+  return (from > 0 ? '…' : '') + content.slice(from, to) + (to < content.length ? '…' : '');
+}
+
+function searchMatches(query) {
+  const q = (query || '').trim().toLowerCase();
+  const rows = [];
+  for (const item of searchIndex || []) {
+    if (!q) {
+      rows.push({ item, score: 0, snippet: '' });
+      continue;
+    }
+    const title = item.title.toLowerCase();
+    const desc = (item.description || '').toLowerCase();
+    const tags = (item.tags || []).join(' ').toLowerCase();
+    const content = (item.content || '').toLowerCase();
+    let score = 0;
+    if (title.includes(q)) score += 5;
+    if (tags.includes(q)) score += 3;
+    if (desc.includes(q)) score += 2;
+    if (content.includes(q)) score += 1;
+    if (!score) continue;
+    rows.push({ item, score, snippet: content.includes(q) ? buildSnippet(item.content, q) : '' });
+  }
+  if (q) rows.sort((a, b) => b.score - a.score);
+  return rows.slice(0, 10);
+}
+
+function setActive(idx) {
+  const results = document.getElementById('searchResults');
+  if (!results) return;
+  if (activeIdx === idx && idx >= 0) return;
+  activeIdx = idx;
+  results.querySelectorAll('.sr').forEach((el, i) => {
+    const on = i === idx;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on) el.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function renderSearch(query) {
+  const results = document.getElementById('searchResults');
+  if (!results) return;
+  const q = (query || '').trim();
+  const rows = searchMatches(q);
+  searchList = rows.map((row) => row.item);
+  activeIdx = -1;
+  if (!rows.length) {
     results.innerHTML = '<div class="empty">没有找到相关文章</div>';
     return;
   }
-  results.innerHTML = list
-    .slice(0, 8)
-    .map(
-      (item) =>
-        '<a class="sr" href="' + item.url + '">' +
-        '<div class="t">' + item.title + '</div>' +
-        '<div class="m">' + item.category + ' · ' + item.date + ' · ' + item.tags.join(' / ') + '</div>' +
+  results.innerHTML = rows
+    .map((row, i) => {
+      const item = row.item;
+      const meta = escapeHtml(
+        [item.category, item.date, (item.tags || []).join(' / ')].filter(Boolean).join(' · ')
+      );
+      return (
+        '<a class="sr" role="option" aria-selected="false" data-idx="' + i + '" href="' + escapeHtml(item.url) + '">' +
+        '<div class="t">' + highlightText(item.title, q) + '</div>' +
+        '<div class="m">' + meta + '</div>' +
+        (row.snippet ? '<div class="x">' + highlightText(row.snippet, q) + '</div>' : '') +
         '</a>'
-    )
+      );
+    })
     .join('');
+  results.querySelectorAll('.sr').forEach((el) => {
+    el.addEventListener('mousemove', () => setActive(Number(el.dataset.idx)));
+  });
 }
 
 function openSearch() {
+  const overlay = document.getElementById('overlay');
+  const input = document.getElementById('searchInput');
+  const results = document.getElementById('searchResults');
   if (!overlay) return;
+  lastFocus = document.activeElement;
   overlay.classList.add('open');
   if (results) results.innerHTML = '<div class="search-loading">载入索引…</div>';
   if (input) {
@@ -193,86 +365,130 @@ function openSearch() {
     setTimeout(() => input.focus(), 30);
   }
   loadSearchIndex()
-    .then(() => renderSearch(''))
+    .then(() => renderSearch(input ? input.value : ''))
     .catch(() => {
       if (results) results.innerHTML = '<div class="empty">搜索索引加载失败</div>';
     });
 }
 
-function closeSearch() {
-  if (overlay) overlay.classList.remove('open');
+function closeSearch(restoreFocus = true) {
+  const overlay = document.getElementById('overlay');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  overlay.classList.remove('open');
+  if (restoreFocus && lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+  lastFocus = null;
 }
 
-document.querySelectorAll('#searchOpen, [data-search-open]').forEach((btn) => {
-  btn.addEventListener('click', openSearch);
-});
+function initSearch() {
+  const overlay = document.getElementById('overlay');
+  const input = document.getElementById('searchInput');
+  const results = document.getElementById('searchResults');
+  if (!overlay) return;
 
-const searchClose = document.getElementById('searchClose');
-if (searchClose) searchClose.addEventListener('click', closeSearch);
-if (overlay) {
-  overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) closeSearch();
+  document.querySelectorAll('#searchOpen, [data-search-open]').forEach((btn) => {
+    if (!markBound(btn)) return;
+    btn.addEventListener('click', openSearch);
   });
-}
-if (input) {
-  input.addEventListener('input', () => renderSearch(input.value));
-}
-document.addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault();
-    openSearch();
+
+  if (markBound(overlay)) {
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) closeSearch();
+    });
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const focusables = overlay.querySelectorAll('input, button, a[href]');
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
   }
-  if (event.key === 'Escape') {
-    closeSearch();
-    if (mobileMenu) mobileMenu.classList.remove('open');
+
+  const searchClose = document.getElementById('searchClose');
+  if (markBound(searchClose)) {
+    searchClose.addEventListener('click', () => closeSearch());
   }
-});
 
-/* ---------- music ---------- */
-const disc = document.getElementById('disc');
-const musicPanel = document.getElementById('musicPanel');
-const panelClose = document.getElementById('panelClose');
-const playBtn = document.getElementById('playBtn');
-const audio = document.getElementById('musicAudio');
-const trackName = document.getElementById('trackName');
-const trackArtist = document.getElementById('trackArtist');
-const trackTime = document.getElementById('trackTime');
-const trackTotal = document.getElementById('trackTotal');
-const trackBar = document.getElementById('trackBar');
-const playlist = document.getElementById('playlist');
+  if (input && markBound(input)) {
+    input.addEventListener('input', () => {
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => renderSearch(input.value), 160);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!searchList.length) return;
+        const next =
+          event.key === 'ArrowDown'
+            ? (activeIdx + 1) % searchList.length
+            : (activeIdx - 1 + searchList.length) % searchList.length;
+        setActive(next);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const target = searchList[activeIdx >= 0 ? activeIdx : 0];
+        if (target && target.url) window.location.href = target.url;
+      }
+    });
+  }
+}
 
-const playIcon =
-  '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
-const pauseIcon =
-  '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+/* ---------- music（persist 元素，初始化一次；footer 观察每页重建） ---------- */
+let footerIo = null;
 
-let currentTrack = 0;
+function initMusic() {
+  const disc = document.getElementById('disc');
+  if (!disc || disc.dataset.cxInit) return;
 
-function setTrack(index) {
-  if (!playlist) return;
-  const rows = playlist.querySelectorAll('.pl-row');
-  const row = rows[index];
-  if (!row) return;
-  currentTrack = index;
-  rows.forEach((r) => r.classList.remove('active'));
-  row.classList.add('active');
-  if (trackName) trackName.textContent = row.dataset.title || '';
-  if (trackArtist) trackArtist.textContent = row.dataset.artist || '';
-  if (trackTime) trackTime.textContent = '00:00';
-  if (trackTotal) trackTotal.textContent = row.dataset.duration || '00:00';
-  if (trackBar) trackBar.style.width = '0%';
-  if (audio) {
-    const src = row.dataset.src || '';
-    if (src) {
-      audio.src = src;
-      audio.load();
-    } else {
-      audio.removeAttribute('src');
+  const musicPanel = document.getElementById('musicPanel');
+  const panelClose = document.getElementById('panelClose');
+  const playBtn = document.getElementById('playBtn');
+  const audio = document.getElementById('musicAudio');
+  const trackName = document.getElementById('trackName');
+  const trackArtist = document.getElementById('trackArtist');
+  const trackTime = document.getElementById('trackTime');
+  const trackTotal = document.getElementById('trackTotal');
+  const trackBar = document.getElementById('trackBar');
+  const playlist = document.getElementById('playlist');
+  if (!musicPanel) return;
+  disc.dataset.cxInit = '1';
+
+  const playIcon =
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+  const pauseIcon =
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+
+  let currentTrack = 0;
+
+  function setTrack(index) {
+    if (!playlist) return;
+    const rows = playlist.querySelectorAll('.pl-row');
+    const row = rows[index];
+    if (!row) return;
+    currentTrack = index;
+    rows.forEach((r) => r.classList.remove('active'));
+    row.classList.add('active');
+    if (trackName) trackName.textContent = row.dataset.title || '';
+    if (trackArtist) trackArtist.textContent = row.dataset.artist || '';
+    if (trackTime) trackTime.textContent = '00:00';
+    if (trackTotal) trackTotal.textContent = row.dataset.duration || '00:00';
+    if (trackBar) trackBar.style.width = '0%';
+    if (audio) {
+      const src = row.dataset.src || '';
+      if (src) {
+        audio.src = src;
+        audio.load();
+      } else {
+        audio.removeAttribute('src');
+      }
     }
   }
-}
 
-if (disc && musicPanel) {
   disc.addEventListener('click', () => {
     musicPanel.classList.toggle('open');
   });
@@ -306,22 +522,8 @@ if (disc && musicPanel) {
       });
     });
   }
-  const footer = document.querySelector('.footer');
-  const musicWrap = document.querySelector('.music');
-  if (footer && musicWrap && 'IntersectionObserver' in window) {
-    const footerIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          musicWrap.classList.toggle('music--hidden', entry.isIntersecting);
-        });
-      },
-      { threshold: 0.02 }
-    );
-    footerIo.observe(footer);
-  }
-  if (playlist) {
-    setTrack(0);
-  }
+  if (playlist) setTrack(0);
+
   const prevCtrl = musicPanel.querySelector('[aria-label="上一首"]');
   const nextCtrl = musicPanel.querySelector('[aria-label="下一首"]');
   const skipTo = (offset) => {
@@ -361,37 +563,72 @@ if (disc && musicPanel) {
   }
 }
 
-/* ---------- copy code ---------- */
-document.querySelectorAll('.prose pre.astro-code').forEach((pre) => {
-  const btn = document.createElement('button');
-  btn.className = 'code-copy';
-  btn.type = 'button';
-  btn.textContent = '复制';
-  pre.appendChild(btn);
-  btn.addEventListener('click', () => {
-    const code = pre.querySelector('code');
-    const text = code ? code.innerText : pre.innerText;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => {
-        btn.textContent = '已复制';
-        setTimeout(() => {
-          btn.textContent = '复制';
-        }, 1600);
+function syncMusicVisibility() {
+  const wrap = document.querySelector('.music');
+  if (wrap) wrap.classList.toggle('music-reading', window.location.pathname.startsWith('/posts/'));
+}
+
+function syncFooterIo() {
+  if (!('IntersectionObserver' in window)) return;
+  if (footerIo) {
+    footerIo.disconnect();
+    footerIo = null;
+  }
+  const footer = document.querySelector('.footer');
+  const musicWrap = document.querySelector('.music');
+  if (!footer || !musicWrap) return;
+  footerIo = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        musicWrap.classList.toggle('music--hidden', entry.isIntersecting);
       });
-    }
+    },
+    { threshold: 0.02 }
+  );
+  footerIo.observe(footer);
+}
+
+/* ---------- copy code ---------- */
+function initCodeCopy() {
+  document.querySelectorAll('.prose pre.astro-code').forEach((pre) => {
+    if (!markBound(pre)) return;
+    const btn = document.createElement('button');
+    btn.className = 'code-copy';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    pre.appendChild(btn);
+    btn.addEventListener('click', () => {
+      const code = pre.querySelector('code');
+      const text = code ? code.innerText : pre.innerText;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+          btn.textContent = '已复制';
+          setTimeout(() => {
+            btn.textContent = '复制';
+          }, 1600);
+        });
+      }
+    });
   });
-});
+}
 
 /* ---------- toc active ---------- */
-const tocLinks = document.querySelectorAll('.toc a');
-if (tocLinks.length && 'IntersectionObserver' in window) {
+let tocIo = null;
+function initToc() {
+  if (tocIo) {
+    tocIo.disconnect();
+    tocIo = null;
+  }
+  const tocLinks = document.querySelectorAll('.toc a');
+  if (!tocLinks.length || !('IntersectionObserver' in window)) return;
   const map = new Map();
   tocLinks.forEach((a) => {
     const id = a.getAttribute('href').slice(1);
     const el = document.getElementById(id);
     if (el) map.set(id, a);
   });
-  const tocIo = new IntersectionObserver(
+  if (!map.size) return;
+  tocIo = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -410,9 +647,10 @@ if (tocLinks.length && 'IntersectionObserver' in window) {
 }
 
 /* ---------- archive filter ---------- */
-const filterButtons = document.querySelectorAll('[data-archive-filter]');
-if (filterButtons.length) {
+function initArchive() {
+  const filterButtons = document.querySelectorAll('[data-archive-filter]');
   filterButtons.forEach((btn) => {
+    if (!markBound(btn)) return;
     btn.addEventListener('click', () => {
       const cat = btn.dataset.archiveFilter;
       filterButtons.forEach((b) => b.classList.toggle('active', b === btn));
@@ -430,33 +668,139 @@ if (filterButtons.length) {
 }
 
 /* ---------- share ---------- */
-document.querySelectorAll('[data-copy-link]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(window.location.href).then(() => {
-      const old = btn.textContent;
-      btn.textContent = '已复制';
-      setTimeout(() => {
-        btn.textContent = old;
-      }, 1600);
-    });
-  });
-});
-
-document.querySelectorAll('[data-share]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    if (navigator.share) {
-      navigator.share({ title: document.title, url: window.location.href }).catch(() => {});
-      return;
-    }
-    if (navigator.clipboard) {
+function initShare() {
+  document.querySelectorAll('[data-copy-link]').forEach((btn) => {
+    if (!markBound(btn)) return;
+    btn.addEventListener('click', () => {
+      if (!navigator.clipboard) return;
       navigator.clipboard.writeText(window.location.href).then(() => {
         const old = btn.textContent;
-        btn.textContent = '链接已复制';
+        btn.textContent = '已复制';
         setTimeout(() => {
           btn.textContent = old;
         }, 1600);
       });
-    }
+    });
   });
+
+  document.querySelectorAll('[data-share]').forEach((btn) => {
+    if (!markBound(btn)) return;
+    btn.addEventListener('click', () => {
+      if (navigator.share) {
+        navigator.share({ title: document.title, url: window.location.href }).catch(() => {});
+        return;
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          const old = btn.textContent;
+          btn.textContent = '链接已复制';
+          setTimeout(() => {
+            btn.textContent = old;
+          }, 1600);
+        });
+      }
+    });
+  });
+}
+
+/* ---------- to top ---------- */
+function initToTop() {
+  const btn = document.getElementById('toTop');
+  if (!markBound(btn)) return;
+  btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
+
+/* ---------- image lightbox（body 内容会被替换，每次 page-load 重建） ---------- */
+function closeLightbox() {
+  const box = document.getElementById('cxLightbox');
+  if (!box || !box.classList.contains('open')) return;
+  box.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function initLightbox() {
+  const imgs = document.querySelectorAll('.prose img');
+  if (!imgs.length) return;
+  let box = document.getElementById('cxLightbox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'cxLightbox';
+    box.className = 'lightbox';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', '图片预览');
+    box.innerHTML = '<img alt="" />';
+    document.body.appendChild(box);
+    box.addEventListener('click', closeLightbox);
+  }
+  const boxImg = box.querySelector('img');
+  imgs.forEach((img) => {
+    if (img.closest('a') || !markBound(img)) return;
+    img.classList.add('zoomable');
+    img.addEventListener('click', () => {
+      if (!boxImg) return;
+      boxImg.src = img.currentSrc || img.src;
+      boxImg.alt = img.alt || '';
+      box.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+}
+
+/* ---------- global keyboard（模块级一次） ---------- */
+document.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openSearch();
+    return;
+  }
+  if (event.key === 'Escape') {
+    closeSearch();
+    closeLightbox();
+    const mobileMenu = document.getElementById('mobileMenu');
+    const menuBtn = document.getElementById('menuBtn');
+    if (mobileMenu) mobileMenu.classList.remove('open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  }
 });
+
+// 空闲时预取搜索索引（一次），打开弹窗零等待
+if ('requestIdleCallback' in window) {
+  window.requestIdleCallback(() => loadSearchIndex().catch(() => {}), { timeout: 3500 });
+} else {
+  window.setTimeout(() => loadSearchIndex().catch(() => {}), 2500);
+}
+
+/* ---------- page lifecycle ---------- */
+function initPage() {
+  document.body.style.overflow = '';
+  closeSearch(false);
+  refreshLiveTime();
+  refreshUiRefs();
+  onScroll();
+  initThemeButton();
+  initMobileMenu();
+  initStars();
+  initReveal();
+  initSearch();
+  initMusic();
+  syncMusicVisibility();
+  syncFooterIo();
+  initCodeCopy();
+  initToc();
+  initArchive();
+  initShare();
+  initToTop();
+  initLightbox();
+}
+
+let pageLoadSeen = false;
+document.addEventListener('astro:page-load', () => {
+  pageLoadSeen = true;
+  initPage();
+});
+
+// 兜底：脚本在页面加载完成后才执行（未捕获到 astro:page-load）
+if (document.readyState !== 'loading' && !pageLoadSeen) {
+  initPage();
+}

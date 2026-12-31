@@ -32,6 +32,45 @@ const enabled = Boolean(GISCUS.repo && GISCUS.repoId);
           crossorigin="anonymous"
           async
         />
+        <script is:inline>
+          (function () {
+            if (window.__cxGiscus) return;
+            window.__cxGiscus = true;
+            function currentTheme() {
+              return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+            }
+            function post(theme) {
+              var frame = document.querySelector('iframe.giscus-frame');
+              if (frame && frame.contentWindow) {
+                frame.contentWindow.postMessage(
+                  { giscus: { setConfig: { theme: theme } } },
+                  'https://giscus.app'
+                );
+              }
+            }
+            function sync() {
+              post(currentTheme());
+            }
+            var bound = null;
+            function bind() {
+              var frame = document.querySelector('iframe.giscus-frame');
+              if (!frame) return;
+              if (frame !== bound) {
+                bound = frame;
+                frame.addEventListener('load', sync);
+              }
+              sync();
+            }
+            if ('MutationObserver' in window) {
+              new MutationObserver(bind).observe(document.body, {
+                childList: true,
+                subtree: true
+              });
+            }
+            window.addEventListener('cx-theme', sync);
+            document.addEventListener('astro:page-load', bind);
+          })();
+        </script>
       </>
     ) : (
       <div class="comment-config">

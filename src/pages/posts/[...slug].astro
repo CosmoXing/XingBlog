@@ -3,7 +3,16 @@ import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import Toc from '../../components/Toc.astro';
 import Comments from '../../components/Comments.astro';
-import { coverStyle, formatDate, readingMinutes, sortPosts, tagHref } from '../../utils';
+import { SITE } from '../../consts';
+import {
+  coverStyle,
+  formatDate,
+  readingMinutes,
+  relatedPosts,
+  sortPosts,
+  tagHref,
+  toISO
+} from '../../utils';
 
 export async function getStaticPaths() {
   const all = await getCollection('blog', ({ data }) => !data.draft);
@@ -14,15 +23,28 @@ export async function getStaticPaths() {
       post,
       index,
       prev: posts[index - 1] ?? null,
-      next: posts[index + 1] ?? null
+      next: posts[index + 1] ?? null,
+      related: relatedPosts(posts, post, 3)
     }
   }));
 }
 
-const { post, index, prev, next } = Astro.props;
+const { post, index, prev, next, related } = Astro.props;
 const { Content, headings } = await render(post);
 const words = (post.body ?? '').replace(/\s/g, '').length;
 const minutes = readingMinutes(post);
+
+const siteBase = Astro.site ?? SITE.url;
+const published = toISO(post.data.pubDate);
+const modified = post.data.updatedDate ? toISO(post.data.updatedDate) : undefined;
+const breadcrumb = [
+  { name: '首页', url: new URL('/', siteBase).href },
+  {
+    name: post.data.category,
+    url: new URL(`/categories/${encodeURIComponent(post.data.category)}/`, siteBase).href
+  },
+  { name: post.data.title, url: new URL(Astro.url.pathname, siteBase).href }
+];
 ---
 
 <Layout
@@ -30,6 +52,14 @@ const minutes = readingMinutes(post);
   description={post.data.description}
   active="articles"
   hideMusicMobile
+  ogImage={`/og/${post.id}.png`}
+  article={{
+    published,
+    modified,
+    section: post.data.category,
+    tags: post.data.tags,
+    breadcrumb
+  }}
 >
   <div class="progress" id="progress"></div>
 
@@ -111,6 +141,23 @@ const minutes = readingMinutes(post);
           )
         }
       </div>
+
+      {
+        related.length > 0 && (
+          <section class="related">
+            <h3>相关阅读 <span>Related</span></h3>
+            <div class="related-list">
+              {related.map((rp) => (
+                <a class="rel" href={`/posts/${rp.id}/`}>
+                  <span class="rel-date">{formatDate(rp.data.pubDate)}</span>
+                  <span class="rel-title">{rp.data.title}</span>
+                  <span class="rel-cat">{rp.data.category}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
 
       <Comments />
     </article>

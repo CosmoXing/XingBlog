@@ -39,7 +39,12 @@
 .post-cover .cover-orb{width:32%;right:13%;top:12%}
 .prose img{max-width:100%;border-radius:12px;border:1px solid var(--border)}
 .prose hr{border:0;border-top:1px solid var(--border);margin:38px 0}
-.prose pre.astro-code{position:relative;margin:28px 0;padding:20px;border:1px solid var(--border);border-radius:12px;background:#070c15 !important;font-size:13.5px;line-height:1.8;overflow:auto}
+.prose pre.astro-code{position:relative;margin:28px 0;padding:20px;border:1px solid var(--border);border-radius:12px;background:#070c15;font-size:13.5px;line-height:1.8;overflow:auto}
+/* 代码块双主题：浅色用 github-light 基础值，深色切到 --shiki-dark 变量 */
+html[data-theme="dark"] .prose pre.astro-code{background-color:var(--shiki-dark-bg,#070c15)!important;color:var(--shiki-dark,#C8D6E5)!important}
+html[data-theme="dark"] .prose pre.astro-code span{color:var(--shiki-dark)!important;font-style:var(--shiki-dark-font-style)!important;font-weight:var(--shiki-dark-font-weight)!important;text-decoration:var(--shiki-dark-text-decoration)!important}
+html[data-theme="light"] .prose pre.astro-code{background:#F6F8FA;border-color:var(--border)}
+html[data-theme="light"] .prose pre.astro-code .code-copy{background:rgba(255,255,255,.92);color:var(--text-2)}
 .prose table{width:100%;border-collapse:collapse;margin:26px 0;font-size:14px}
 .prose th{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border-2);font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;color:var(--text-2);text-transform:uppercase}
 .prose td{padding:11px 10px;border-bottom:1px solid var(--border);color:var(--text-2)}
@@ -133,6 +138,11 @@
 /* ---------- search state ---------- */
 .search-loading{padding:22px;text-align:center;font-size:12px;color:var(--text-3)}
 .search-note{padding:10px 12px 6px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--text-3);text-transform:uppercase}
+.sr.active{background:var(--surface-hover);outline:1px solid var(--accent-line)}
+.sr .x{margin-top:3px;font-size:12px;line-height:1.6;color:var(--text-3);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.search-results mark{background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 2px}
+.search-foot{padding:8px 14px;border-top:1px solid var(--border);font-family:var(--mono);font-size:10px;color:var(--text-3);display:flex;gap:12px}
+.search-foot kbd{margin-right:4px}
 
 /* ---------- misc ---------- */
 .music-note{margin-top:10px;font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--text-3)}
@@ -181,70 +191,70 @@
   .logo{font-size:14px}
 }
 
-@media(max-width:380px){
-  .hero h1{font-size:clamp(46px,15vw,60px)}
-  .search-label{display:none}
-  .logo{font-size:14px}
+.music{transition:opacity .3s ease,transform .3s ease}
+.music--hidden{opacity:0;transform:translateY(10px);pointer-events:none}
+
+/* ---------- compass（网址导航） ---------- */
+.compass-group{margin-bottom:42px}
+.compass-group-title{font-size:17px;font-weight:500;margin:0 0 16px;color:var(--text)}
+.compass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.compass-card{display:block;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px 18px;transition:.25s}
+.compass-card:hover{border-color:var(--accent-line);transform:translateY(-3px)}
+.compass-name{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px;font-weight:500;color:var(--text)}
+.compass-name svg{opacity:.45;flex:0 0 auto}
+.compass-card:hover .compass-name svg{opacity:1;color:var(--accent)}
+.compass-desc{font-size:12.5px;color:var(--text-2);margin-top:6px;line-height:1.6}
+.compass-url{font-family:var(--mono);font-size:10.5px;color:var(--text-3);margin-top:10px}
+
+/* ---------- 上传封面 ---------- */
+.cover--img::before,.cover--img::after{display:none}
+.cover--img .cover-orb,.cover--img .star-dot{display:none}
+.cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.cover-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(5,7,12,.06),rgba(5,7,12,.52))}
+.cover--img .cover-tag{z-index:2}
+
+/* ---------- compass logo 布局 ---------- */
+.compass-card{display:flex;flex-direction:column;gap:10px}
+.compass-head{display:flex;align-items:center;gap:12px}
+.compass-logo{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:0 0 auto;border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.compass-logo--letter{display:grid;place-items:center;font-family:var(--mono);font-size:15px;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+.compass-title{min-width:0;flex:1}
+.compass-url{margin-top:3px}
+.compass-desc{margin-top:0}
+
+/* ---------- 正文增强（锚点 / 外链 / 灯箱） ---------- */
+.prose a.heading-anchor{margin-left:10px;padding:0;border:0;font-weight:400;color:var(--text-3);opacity:0;transition:opacity .2s,color .2s}
+.prose h2:hover .heading-anchor,.prose h3:hover .heading-anchor,.prose a.heading-anchor:focus-visible{opacity:1;color:var(--accent)}
+.prose a.ext-link::after{content:"↗";display:inline-block;margin-left:2px;font-size:.82em;opacity:.65;transform:translateY(-1px)}
+.prose img.zoomable{cursor:zoom-in}
+
+.lightbox{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(3,6,12,.86);backdrop-filter:blur(8px);cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:min(96vw,1400px);max-height:92vh;object-fit:contain;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+
+/* ---------- 相关阅读 ---------- */
+.related{margin-top:48px}
+.related h3{display:flex;align-items:baseline;gap:10px;margin:0 0 16px;font-size:19px;font-weight:500}
+.related h3 span{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--text-3);text-transform:uppercase}
+.related-list{display:flex;flex-direction:column;border-top:1px solid var(--border)}
+.rel{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--border);transition:.2s}
+.rel:hover{background:linear-gradient(90deg,var(--accent-soft),transparent 60%)}
+.rel:hover .rel-title{color:var(--accent)}
+.rel-date{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--text-3)}
+.rel-title{font-size:14.5px;color:var(--text);transition:.2s}
+.rel-cat{font-size:11px;color:var(--text-3);border:1px solid var(--border);padding:2px 8px;border-radius:999px;white-space:nowrap}
+
+/* ---------- TOC 进度条 ---------- */
+.toc-bar{height:2px;margin:-4px 0 14px;background:var(--border);border-radius:2px;overflow:hidden}
+.toc-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .1s linear}
+
+/* ---------- 返回顶部 ---------- */
+.to-top{position:fixed;right:24px;bottom:24px;z-index:58;width:42px;height:42px;border:1px solid var(--border-2);border-radius:50%;background:var(--panel-bg);backdrop-filter:blur(12px);color:var(--text-2);display:grid;place-items:center;opacity:0;transform:translateY(8px);pointer-events:none;transition:.25s}
+.to-top.show{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover{color:var(--accent);border-color:var(--accent-line)}
+
+@media(max-width:760px){
+  .rel{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+  .rel-date{grid-column:1/-1}
+  .to-top{right:16px;bottom:16px}
 }
-
-.music{transition:opacity .3s ease,transform .3s ease}
-.music--hidden{opacity:0;transform:translateY(10px);pointer-events:none}
-
-.music{transition:opacity .3s ease,transform .3s ease}
-.music--hidden{opacity:0;transform:translateY(10px);pointer-events:none}
-
-/* ---------- compass（网址导航） ---------- */
-.compass-group{margin-bottom:42px}
-.compass-group-title{font-size:17px;font-weight:500;margin:0 0 16px;color:var(--text)}
-.compass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.compass-card{display:block;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px 18px;transition:.25s}
-.compass-card:hover{border-color:var(--accent-line);transform:translateY(-3px)}
-.compass-name{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px;font-weight:500;color:var(--text)}
-.compass-name svg{opacity:.45;flex:0 0 auto}
-.compass-card:hover .compass-name svg{opacity:1;color:var(--accent)}
-.compass-desc{font-size:12.5px;color:var(--text-2);margin-top:6px;line-height:1.6}
-.compass-url{font-family:var(--mono);font-size:10.5px;color:var(--text-3);margin-top:10px}
-
-/* ---------- compass（网址导航） ---------- */
-.compass-group{margin-bottom:42px}
-.compass-group-title{font-size:17px;font-weight:500;margin:0 0 16px;color:var(--text)}
-.compass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.compass-card{display:block;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px 18px;transition:.25s}
-.compass-card:hover{border-color:var(--accent-line);transform:translateY(-3px)}
-.compass-name{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px;font-weight:500;color:var(--text)}
-.compass-name svg{opacity:.45;flex:0 0 auto}
-.compass-card:hover .compass-name svg{opacity:1;color:var(--accent)}
-.compass-desc{font-size:12.5px;color:var(--text-2);margin-top:6px;line-height:1.6}
-.compass-url{font-family:var(--mono);font-size:10.5px;color:var(--text-3);margin-top:10px}
-
-/* ---------- 上传封面 ---------- */
-.cover--img::before,.cover--img::after{display:none}
-.cover--img .cover-orb,.cover--img .star-dot{display:none}
-.cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
-.cover-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(5,7,12,.06),rgba(5,7,12,.52))}
-.cover--img .cover-tag{z-index:2}
-
-/* ---------- 上传封面 ---------- */
-.cover--img::before,.cover--img::after{display:none}
-.cover--img .cover-orb,.cover--img .star-dot{display:none}
-.cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
-.cover-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(5,7,12,.06),rgba(5,7,12,.52))}
-.cover--img .cover-tag{z-index:2}
-
-/* ---------- compass logo 布局 ---------- */
-.compass-card{display:flex;flex-direction:column;gap:10px}
-.compass-head{display:flex;align-items:center;gap:12px}
-.compass-logo{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:0 0 auto;border:1px solid var(--border);background:rgba(255,255,255,.04)}
-.compass-logo--letter{display:grid;place-items:center;font-family:var(--mono);font-size:15px;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
-.compass-title{min-width:0;flex:1}
-.compass-url{margin-top:3px}
-.compass-desc{margin-top:0}
-
-/* ---------- compass logo 布局 ---------- */
-.compass-card{display:flex;flex-direction:column;gap:10px}
-.compass-head{display:flex;align-items:center;gap:12px}
-.compass-logo{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:0 0 auto;border:1px solid var(--border);background:rgba(255,255,255,.04)}
-.compass-logo--letter{display:grid;place-items:center;font-family:var(--mono);font-size:15px;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
-.compass-title{min-width:0;flex:1}
-.compass-url{margin-top:3px}
-.compass-desc{margin-top:0}

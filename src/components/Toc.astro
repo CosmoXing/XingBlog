@@ -11,6 +11,7 @@ const items = headings.filter((heading) => heading.depth === 2 || heading.depth 
   items.length > 0 && (
     <aside class="toc">
       <h5>目录 / Contents</h5>
+      <div class="toc-bar" aria-hidden="true"><i></i></div>
       <ol>
         {items.map((item) => (
           <li>
