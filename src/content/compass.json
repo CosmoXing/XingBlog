@@ -42,7 +42,8 @@
         {
           "name": "Claude",
           "desc": "Anthropic AI，擅长长文本与代码",
-          "url": "https://claude.ai"
+          "url": "https://claude.ai",
+          "logo": "/images/logos/groups/2/items/1/logo.png"
         },
         {
           "name": "豆包",
