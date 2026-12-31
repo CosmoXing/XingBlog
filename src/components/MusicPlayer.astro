@@ -1,5 +1,6 @@
 ---
 import { MUSIC } from '../consts';
+import { COVERS } from '../utils';
 
 export interface Props {
   hideOnMobile?: boolean;
@@ -13,6 +14,7 @@ const hasAudio = MUSIC.tracks.some((track) => track.src);
 
 <div class:list={['music', { 'music-reading': hideOnMobile, 'music-off': hideAll }]} transition:persist="music">
   <div class="disc-wrap">
+    <span class="disc-ring" aria-hidden="true"></span>
     <div class="panel" id="musicPanel">
       <div class="panel-head">
         <span id="musicStatus" class="music-status" hidden></span>
@@ -20,11 +22,20 @@ const hasAudio = MUSIC.tracks.some((track) => track.src);
         <button id="panelClose" type="button" aria-label="收起">×</button>
       </div>
       <div class="track">
-        <div class="track-cover"></div>
-        <div>
+        <div class="track-cover" aria-hidden="true">
+          <svg viewBox="0 0 56 56" width="56" height="56">
+            <circle cx="28" cy="28" r="14" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1"></circle>
+            <ellipse cx="28" cy="28" rx="22" ry="8" fill="none" stroke="var(--accent)" stroke-opacity=".55" stroke-width="1" transform="rotate(-24 28 28)"></ellipse>
+            <circle cx="28" cy="28" r="6.5" fill="var(--accent)"></circle>
+            <circle cx="47" cy="13" r="1.6" fill="#fff" opacity=".9"></circle>
+            <circle cx="12" cy="43" r="1" fill="#fff" opacity=".55"></circle>
+          </svg>
+        </div>
+        <div class="track-meta">
           <div class="track-name" id="trackName">{first.title}</div>
           <div class="track-artist" id="trackArtist">{first.artist}</div>
         </div>
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </div>
       <div
         class="bar"
@@ -38,20 +49,20 @@ const hasAudio = MUSIC.tracks.some((track) => track.src);
       ><i id="trackBar"></i></div>
       <div class="times"><span id="trackTime">00:00</span><span id="trackTotal">{first.duration}</span></div>
       <div class="controls">
-        <button class="ctrl" type="button" aria-label="上一首">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5l-10 7 10 7z"/></svg>
-        </button>
-        <button class="ctrl play" id="playBtn" type="button" aria-label="播放">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>
-        </button>
-        <button class="ctrl" type="button" aria-label="下一首">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5l10 7-10 7z"/></svg>
-        </button>
-      </div>
-      <div class="panel-extra">
         <button class="ctrl mode" id="modeBtn" type="button" data-mode="loop" aria-label="循环模式：列表循环" title="循环模式">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg>
         </button>
+        <div class="controls-main">
+          <button class="ctrl step" type="button" aria-label="上一首">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5l-10 7 10 7z"/></svg>
+          </button>
+          <button class="ctrl play" id="playBtn" type="button" aria-label="播放">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>
+          </button>
+          <button class="ctrl step" type="button" aria-label="下一首">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5l10 7-10 7z"/></svg>
+          </button>
+        </div>
         <div class="volume">
           <button class="ctrl" id="muteBtn" type="button" aria-label="静音">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/></svg>
@@ -59,25 +70,30 @@ const hasAudio = MUSIC.tracks.some((track) => track.src);
           <input type="range" id="volumeSlider" min="0" max="100" value="80" aria-label="音量" />
         </div>
       </div>
+      <div class="playlist-head"><span>Playlist</span><span>· {MUSIC.tracks.length}</span></div>
       <div class="playlist" id="playlist">
         {
-          MUSIC.tracks.map((track, index) => (
-            <button
-              class:list={['pl-row', { active: index === 0 }]}
-              type="button"
-              data-title={track.title}
-              data-artist={track.artist}
-              data-src={track.src}
-              data-duration={track.duration}
-            >
-              <span class="pl-idx" aria-hidden="true">
-                <span class="num">{String(index + 1).padStart(2, '0')}</span>
-                <span class="eq"><i></i><i></i><i></i></span>
-              </span>
-              <span class="pl-name">{track.title}</span>
-              <span>{track.duration}</span>
-            </button>
-          ))
+          MUSIC.tracks.map((track, index) => {
+            const [c1, c2] = COVERS[index % COVERS.length];
+            return (
+              <button
+                class:list={['pl-row', { active: index === 0 }]}
+                type="button"
+                data-title={track.title}
+                data-artist={track.artist}
+                data-src={track.src}
+                data-duration={track.duration}
+              >
+                <span class="pl-cover" style={`--c1:${c1};--c2:${c2}`} aria-hidden="true"></span>
+                <span class="pl-idx" aria-hidden="true">
+                  <span class="num">{String(index + 1).padStart(2, '0')}</span>
+                  <span class="eq"><i></i><i></i><i></i></span>
+                </span>
+                <span class="pl-name">{track.title}</span>
+                <span class="pl-time">{track.duration}</span>
+              </button>
+            );
+          })
         }
       </div>
       {!hasAudio && <p class="music-note">把音频放进 public/music/，在 consts.ts 里填好 src 即可播放。</p>}

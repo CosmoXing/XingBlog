@@ -549,6 +549,8 @@ function initMusic() {
   function updateBar(pct) {
     if (trackBar) trackBar.style.width = pct + '%';
     if (barWrap) barWrap.setAttribute('aria-valuenow', String(Math.round(pct)));
+    // 悬浮唱片外环进度（CSS 变量 --p，0-100）
+    if (musicRoot) musicRoot.style.setProperty('--p', String(Math.round(clamp(pct, 0, 100) * 10) / 10));
   }
 
   function updateMediaSession() {
@@ -579,8 +581,18 @@ function initMusic() {
     currentTrack = index;
     rows.forEach((r) => r.classList.remove('active'));
     row.classList.add('active');
-    if (trackName) trackName.textContent = row.dataset.title || '';
-    if (trackArtist) trackArtist.textContent = row.dataset.artist || '';
+    if (trackName) {
+      trackName.textContent = row.dataset.title || '';
+      trackName.classList.remove('swap-in');
+      void trackName.offsetWidth;
+      trackName.classList.add('swap-in');
+    }
+    if (trackArtist) {
+      trackArtist.textContent = row.dataset.artist || '';
+      trackArtist.classList.remove('swap-in');
+      void trackArtist.offsetWidth;
+      trackArtist.classList.add('swap-in');
+    }
     if (trackTime) trackTime.textContent = '00:00';
     if (trackTotal) trackTotal.textContent = row.dataset.duration || '00:00';
     updateBar(0);
@@ -652,12 +664,41 @@ function initMusic() {
   if (typeof st.time === 'number' && st.time > 0) pendingSeek = st.time;
   if (st.playing) tryPlay();
 
-  /* ---------- 交互绑定 ---------- */
+  /* ---------- 面板显隐：hover 展开/离开收起 + 点击 toggle ---------- */
+  const canHover = window.matchMedia('(hover: hover)').matches;
+  let hoverCloseTimer = 0;
+  const cancelHoverClose = () => {
+    window.clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = 0;
+  };
+  const scheduleHoverClose = () => {
+    cancelHoverClose();
+    // 140ms 缓冲：给指针穿过唱片与面板之间的间隙留时间，进入面板时取消
+    hoverCloseTimer = window.setTimeout(() => {
+      musicPanel.classList.remove('open');
+      hoverCloseTimer = 0;
+    }, 140);
+  };
+
   disc.addEventListener('click', () => {
-    musicPanel.classList.toggle('open');
+    if (musicPanel.classList.contains('open')) musicPanel.classList.remove('open');
+    else musicPanel.classList.add('open');
   });
   if (panelClose) {
     panelClose.addEventListener('click', () => musicPanel.classList.remove('open'));
+  }
+  if (canHover) {
+    [disc, musicPanel].forEach((el) => {
+      el.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') return;
+        cancelHoverClose();
+        musicPanel.classList.add('open');
+      });
+      el.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'touch') return;
+        scheduleHoverClose();
+      });
+    });
   }
   if (playBtn) {
     playBtn.addEventListener('click', () => {
