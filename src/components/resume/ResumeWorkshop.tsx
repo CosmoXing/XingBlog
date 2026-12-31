@@ -12,6 +12,8 @@ import { Icon } from './icons'
 import { PaperThumb } from './PaperThumb'
 import { sampleResume } from './initial-data'
 import type { ResumeSeed } from './initial-data'
+import { MyResumeDialog } from './MyResumeDialog'
+import { MY_RESUME, createMyResumeCopy } from './my-resume'
 import { TEMPLATE_CONFIGS, TEMPLATE_META, getTemplateForResume, templateDesign } from './registry'
 import { parseResumeJson, reissueResume } from './service'
 import { useResumeStore } from './store'
@@ -232,6 +234,49 @@ function ResumeCardItem({
   )
 }
 
+/* ------------------------------ 内置只读简历卡片 ------------------------------ */
+
+function MyResumeCard({
+  resume,
+  onOpen,
+  onCopy
+}: {
+  resume: ResumeData
+  onOpen: () => void
+  onCopy: () => void
+}) {
+  const template = getTemplateForResume(resume.templateId)
+  const templateName = TEMPLATE_META[template.id]?.name ?? template.id
+  const subtitle = [resume.basic.name, resume.basic.title].filter(Boolean).join(' · ')
+
+  return (
+    <article className="rw-rcard rw-rcard--mine">
+      <div className="rw-rcard-thumb">
+        <PaperThumb resume={resume} />
+        <button type="button" className="rw-rcard-hit" aria-label="查看我的简历" onClick={onOpen} />
+        <div className="rw-rcard-shade" />
+        <div className="rw-rcard-meta">
+          <span className="rw-rcard-titlerow">
+            <span className="rw-rcard-title rw-rcard-title--static">{resume.title}</span>
+            <span className="rw-rcard-badge">内置 · 只读</span>
+          </span>
+          <span className="rw-rcard-sub">{subtitle ? `${subtitle} · ${templateName}` : templateName}</span>
+        </div>
+      </div>
+      <div className="rw-rcard-actions">
+        <button type="button" className="rw-rcard-action" onClick={onOpen}>
+          <Icon name="Eye" size={13} />
+          查看
+        </button>
+        <button type="button" className="rw-rcard-action" onClick={onCopy}>
+          <Icon name="Copy" size={13} />
+          复制为副本
+        </button>
+      </div>
+    </article>
+  )
+}
+
 /* ------------------------------ 列表页 ------------------------------ */
 
 function ResumeList() {
@@ -243,14 +288,24 @@ function ResumeList() {
   const [createOpen, setCreateOpen] = useState(false)
   const [syncOpen, setSyncOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  const [viewerOpen, setViewerOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const sorted = useMemo(
     () => Object.values(resumes).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [resumes]
   )
-  const artA = useMemo(() => seedResume(sampleResume, 'classic'), [])
-  const artB = useMemo(() => seedResume(sampleResume, 'editorial'), [])
+  const artA = useMemo(() => seedResume(MY_RESUME, 'classic'), [])
+  const artB = useMemo(() => seedResume(MY_RESUME, 'editorial'), [])
+
+  // 内置简历只读：复制成普通简历后进编辑器（addResume 会切换 activeResumeId）
+  const copyMine = () => {
+    const existing = Object.values(useResumeStore.getState().resumes).map((item) => item.title)
+    const copy = createMyResumeCopy(existing)
+    addResume(copy)
+    setViewerOpen(false)
+    toast.success(`已复制为《${copy.title}》，可以直接编辑或导出`)
+  }
 
   const handleImport = async (file: File) => {
     try {
@@ -295,13 +350,32 @@ function ResumeList() {
               <Icon name="Wand" size={13} />AI 润色 · 可选
             </span>
           </div>
+          <button type="button" className="rw-hero-mine-btn" onClick={() => setViewerOpen(true)}>
+            <Icon name="Eye" size={14} />
+            查看我的简历
+            <Icon name="ChevronRight" size={13} />
+          </button>
         </div>
-        <div className="rw-hero-art" aria-hidden="true">
+        <div className="rw-hero-art">
           <div className="rw-hero-paper rw-hero-paper--a">
             <PaperThumb resume={artA} />
+            <button
+              type="button"
+              className="rw-hero-hit"
+              aria-label="查看我的简历"
+              title="点击查看我的简历"
+              onClick={() => setViewerOpen(true)}
+            />
           </div>
           <div className="rw-hero-paper rw-hero-paper--b">
             <PaperThumb resume={artB} />
+            <button
+              type="button"
+              className="rw-hero-hit"
+              aria-label="查看我的简历"
+              title="点击查看我的简历"
+              onClick={() => setViewerOpen(true)}
+            />
           </div>
         </div>
       </header>
@@ -357,6 +431,8 @@ function ResumeList() {
             <span className="rw-new-desc">从空白开始，或从 9 套模板中挑选</span>
           </button>
 
+          <MyResumeCard resume={MY_RESUME} onOpen={() => setViewerOpen(true)} onCopy={copyMine} />
+
           {sorted.map((resume) => (
             <ResumeCardItem
               key={resume.id}
@@ -380,6 +456,7 @@ function ResumeList() {
       <CreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
       <SyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
       <AIConfigDialog open={aiOpen} onClose={() => setAiOpen(false)} />
+      <MyResumeDialog open={viewerOpen} onClose={() => setViewerOpen(false)} onCopy={copyMine} />
     </main>
   )
 }

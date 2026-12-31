@@ -28,9 +28,9 @@ function stripPreviewOnlyArtifacts(root: HTMLElement): void {
   }
 }
 
-export async function printPaper(title: string, fontFamily?: string): Promise<void> {
-  const paper = document.getElementById(PAPER_ID)
-  if (!paper) throw new Error(`#${PAPER_ID} is not mounted`)
+export async function printPaper(title: string, fontFamily?: string, paperId = PAPER_ID): Promise<void> {
+  const paper = document.getElementById(paperId)
+  if (!paper) throw new Error(`#${paperId} is not mounted`)
 
   const clone = paper.cloneNode(true) as HTMLElement
   clone.removeAttribute('id')
