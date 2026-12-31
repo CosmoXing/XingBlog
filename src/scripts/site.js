@@ -438,24 +438,16 @@ function initSearch() {
   }
 }
 
-/* ---------- music（persist 元素，初始化一次；footer 观察每页重建） ---------- */
+/* ---------- music（三态播放器：disc ↔ bar + panel；persist 元素，初始化一次） ---------- */
 let footerIo = null;
 
 /* 播放状态持久化：cx-music = { track, time, volume, muted, mode, playing } */
 const MUSIC_MODES = [
-  { key: 'loop', label: '循环模式：列表循环' },
-  { key: 'one', label: '循环模式：单曲循环' },
-  { key: 'shuffle', label: '循环模式：随机播放' }
+  { key: 'loop', label: '列表循环' },
+  { key: 'one', label: '单曲循环' },
+  { key: 'shuffle', label: '随机播放' }
 ];
-const MUSIC_ICONS = {
-  play: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
-  pause: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
-  loop: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/></svg>',
-  one: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/><path d="M11 10h1v4h-1z" fill="currentColor" stroke="none"/></svg>',
-  shuffle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>',
-  volume: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/></svg>',
-  muted: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg>'
-};
+const MUSIC_TRANS_MODES = ['歌词与译文', '仅译文', '仅原文'];
 
 function readMusicState() {
   try {
@@ -476,8 +468,10 @@ let musicState = readMusicState();
 let musicPendingPlay = false;
 
 // 自动播放被浏览器拦截时挂起，等首次用户交互续播
-function flushPendingPlay() {
+function flushPendingPlay(event) {
   if (!musicPendingPlay) return;
+  // 点击/按键指向播放键本身时交给 click 处理器，避免先 flush 再被 toggle 暂停
+  if (event && event.target instanceof Element && event.target.closest('.music-player__btn--play')) return;
   musicPendingPlay = false;
   const audioEl = document.getElementById('musicAudio');
   if (audioEl) audioEl.play().catch(() => {});
@@ -486,39 +480,70 @@ document.addEventListener('pointerdown', flushPendingPlay, { capture: true });
 document.addEventListener('keydown', flushPendingPlay, { capture: true });
 
 function initMusic() {
-  const disc = document.getElementById('disc');
-  if (!disc || disc.dataset.cxInit) return;
+  const widget = document.querySelector('.music-player-widget');
+  if (!widget || widget.dataset.cxInit) return;
 
-  const musicRoot = document.querySelector('.music');
-  const musicPanel = document.getElementById('musicPanel');
-  const panelClose = document.getElementById('panelClose');
-  const playBtn = document.getElementById('playBtn');
+  const $ = (sel) => widget.querySelector(sel);
+  const discEl = $('#disc');
+  const card = $('.music-player__card');
+  const tabIndicator = $('.music-player__tab-indicator');
+  const tabPlaylist = $('#tabPlaylist');
+  const tabLyrics = $('#tabLyrics');
+  const playlistView = $('.music-player__playlist-view');
+  const lyricsView = $('.music-player__lyrics-view');
+  const playlistEl = $('#playlist');
+  const btnPlaylist = $('#playlistBtn');
+  const btnLyrics = $('#btnLyrics');
+  const btnTrans = $('#btnTrans');
+  const btnMode = $('#modeBtn');
+  const btnPlay = $('#playBtn');
+  const btnPrev = $('.music-player__btn--prev');
+  const btnNext = $('.music-player__btn--next');
+  const btnVolume = $('#muteBtn');
+  const iconPlay = $('.music-player__icon-play');
+  const iconPause = $('.music-player__icon-pause');
+  const iconVolOn = $('.music-player__icon-vol-on');
+  const iconVolOff = $('.music-player__icon-vol-off');
+  const iconModeList = $('.music-player__icon-mode-list');
+  const iconModeOne = $('.music-player__icon-mode-one');
+  const iconModeShuffle = $('.music-player__icon-mode-shuffle');
+  const transIcons = [
+    $('.music-player__icon-trans-both'),
+    $('.music-player__icon-trans-only'),
+    $('.music-player__icon-original-only')
+  ];
   const audio = document.getElementById('musicAudio');
-  const trackName = document.getElementById('trackName');
-  const trackArtist = document.getElementById('trackArtist');
-  const trackTime = document.getElementById('trackTime');
-  const trackTotal = document.getElementById('trackTotal');
-  const trackBar = document.getElementById('trackBar');
-  const barWrap = document.getElementById('trackBarWrap');
-  const modeBtn = document.getElementById('modeBtn');
-  const muteBtn = document.getElementById('muteBtn');
-  const volumeSlider = document.getElementById('volumeSlider');
-  const statusEl = document.getElementById('musicStatus');
-  const playlist = document.getElementById('playlist');
-  if (!musicPanel || !audio) return;
-  disc.dataset.cxInit = '1';
+  const trackName = $('#trackName');
+  const trackArtist = $('#trackArtist');
+  const trackTime = $('#trackTime');
+  const trackTotal = $('#trackTotal');
+  const progressWrap = $('#trackBarWrap');
+  const progressBar = $('#trackBar');
+  const progressThumb = progressWrap ? progressWrap.querySelector('.music-player__progress-thumb') : null;
+  const volumeTrack = $('#volumeSlider');
+  const volumeBar = $('#volumeBar');
+  const volumeBubble = $('#volumeBubble');
+  const statusEl = $('#musicStatus');
+  const discArt = $('.music-player__disc-art');
+  if (!discEl || !card || !audio) return;
+  widget.dataset.cxInit = '1';
 
-  const rows = playlist ? Array.from(playlist.querySelectorAll('.pl-row')) : [];
+  const rows = playlistEl ? Array.from(playlistEl.querySelectorAll('.music-player__track')) : [];
   const trackCount = rows.length;
   if (!trackCount) return;
 
   let currentTrack = 0;
-  let currentMode = MUSIC_MODES[0].key;
+  let currentMode = 'loop';
+  let transIndex = 0;
   let seeking = false;
   let errorStreak = 0;
   let statusTimer = 0;
   let lastSavedTime = 0;
   let pendingSeek = 0;
+  let panelOpen = false;
+  let suppressClick = false;
+  let enterTimer = 0;
+  let hoverCloseTimer = 0;
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -526,7 +551,7 @@ function initMusic() {
 
   function fmt(sec) {
     const s = Math.max(0, Math.floor(sec));
-    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
   function showStatus(text) {
@@ -539,18 +564,76 @@ function initMusic() {
     }, 3000);
   }
 
-  function setPlaying(on) {
-    disc.classList.toggle('playing', on);
-    if (musicRoot) musicRoot.classList.toggle('is-playing', on);
-    if (playBtn) playBtn.innerHTML = on ? MUSIC_ICONS.pause : MUSIC_ICONS.play;
-    writeMusicState({ playing: on });
+  function toggleHidden(el, hidden) {
+    if (!el) return;
+    if (hidden) el.setAttribute('hidden', '');
+    else el.removeAttribute('hidden');
   }
 
+  /* ---------- 状态机：disc ↔ bar，panel open/closed ---------- */
+  function moveIndicator() {
+    const active = widget.querySelector('.music-player__tab.is-active');
+    if (!tabIndicator || !active) return;
+    tabIndicator.style.width = active.offsetWidth + 'px';
+    tabIndicator.style.transform = 'translate3d(' + active.offsetLeft + 'px,0,0)';
+  }
+
+  function switchTab(name) {
+    const isPlaylist = name === 'playlist';
+    if (tabPlaylist) tabPlaylist.classList.toggle('is-active', isPlaylist);
+    if (tabLyrics) tabLyrics.classList.toggle('is-active', !isPlaylist);
+    if (playlistView) playlistView.classList.toggle('is-active', isPlaylist);
+    if (lyricsView) lyricsView.classList.toggle('is-active', !isPlaylist);
+    if (btnLyrics) {
+      btnLyrics.classList.toggle('is-active', !isPlaylist);
+      btnLyrics.setAttribute('aria-pressed', String(!isPlaylist));
+    }
+    moveIndicator();
+  }
+
+  function setPanel(open) {
+    if (panelOpen === open) return;
+    panelOpen = open;
+    widget.dataset.panel = open ? 'open' : 'closed';
+    if (btnPlaylist) {
+      btnPlaylist.classList.toggle('is-active', open);
+      btnPlaylist.setAttribute('aria-pressed', String(open));
+    }
+    if (open && playlistEl) {
+      playlistEl.classList.remove('is-entering');
+      void playlistEl.offsetWidth;
+      playlistEl.classList.add('is-entering');
+      window.clearTimeout(enterTimer);
+      enterTimer = window.setTimeout(() => playlistEl.classList.remove('is-entering'), 800);
+      moveIndicator();
+    }
+  }
+
+  function setState(next) {
+    if (widget.dataset.state === next) return;
+    widget.dataset.state = next;
+    if (next === 'disc' && panelOpen) setPanel(false);
+  }
+
+  /* ---------- 进度显示 ---------- */
   function updateBar(pct) {
-    if (trackBar) trackBar.style.width = pct + '%';
-    if (barWrap) barWrap.setAttribute('aria-valuenow', String(Math.round(pct)));
-    // 悬浮唱片外环进度（CSS 变量 --p，0-100）
-    if (musicRoot) musicRoot.style.setProperty('--p', String(Math.round(clamp(pct, 0, 100) * 10) / 10));
+    const p = clamp(pct, 0, 100);
+    if (progressBar) progressBar.style.width = p + '%';
+    if (progressThumb) progressThumb.style.left = p + '%';
+    if (progressWrap) progressWrap.setAttribute('aria-valuenow', String(Math.round(p)));
+  }
+
+  /* ---------- 播放控制 ---------- */
+  function setPlaying(on) {
+    widget.dataset.playing = String(on);
+    widget.classList.toggle('is-playing', on);
+    toggleHidden(iconPlay, on);
+    toggleHidden(iconPause, !on);
+    if (btnPlay) {
+      btnPlay.setAttribute('aria-label', on ? '暂停' : '播放');
+      btnPlay.dataset.tooltip = on ? '暂停' : '播放';
+    }
+    writeMusicState({ playing: on });
   }
 
   function updateMediaSession() {
@@ -579,22 +662,20 @@ function initMusic() {
     const row = rows[index];
     if (!row) return;
     currentTrack = index;
-    rows.forEach((r) => r.classList.remove('active'));
-    row.classList.add('active');
+    rows.forEach((r, i) => r.classList.toggle('is-current', i === index));
     if (trackName) {
       trackName.textContent = row.dataset.title || '';
       trackName.classList.remove('swap-in');
       void trackName.offsetWidth;
       trackName.classList.add('swap-in');
     }
-    if (trackArtist) {
-      trackArtist.textContent = row.dataset.artist || '';
-      trackArtist.classList.remove('swap-in');
-      void trackArtist.offsetWidth;
-      trackArtist.classList.add('swap-in');
+    if (trackArtist) trackArtist.textContent = row.dataset.artist || '';
+    if (discArt) {
+      discArt.style.setProperty('--c1', row.dataset.c1 || '');
+      discArt.style.setProperty('--c2', row.dataset.c2 || '');
     }
-    if (trackTime) trackTime.textContent = '00:00';
-    if (trackTotal) trackTotal.textContent = row.dataset.duration || '00:00';
+    if (trackTime) trackTime.textContent = '0:00';
+    if (trackTotal) trackTotal.textContent = row.dataset.duration || '0:00';
     updateBar(0);
     errorStreak = 0;
     lastSavedTime = 0;
@@ -611,7 +692,9 @@ function initMusic() {
 
   function tryPlay() {
     if (!audio.getAttribute('src')) return;
-    audio.play().catch(() => {
+    audio.play().then(() => {
+      musicPendingPlay = false;
+    }).catch(() => {
       musicPendingPlay = true;
     });
   }
@@ -634,11 +717,13 @@ function initMusic() {
   function applyMode(mode) {
     const found = MUSIC_MODES.find((m) => m.key === mode) || MUSIC_MODES[0];
     currentMode = found.key;
-    if (modeBtn) {
-      modeBtn.dataset.mode = currentMode;
-      modeBtn.innerHTML = MUSIC_ICONS[currentMode];
-      modeBtn.setAttribute('aria-label', found.label);
-      modeBtn.title = found.label;
+    toggleHidden(iconModeList, currentMode !== 'loop');
+    toggleHidden(iconModeOne, currentMode !== 'one');
+    toggleHidden(iconModeShuffle, currentMode !== 'shuffle');
+    if (btnMode) {
+      btnMode.dataset.mode = currentMode;
+      btnMode.setAttribute('aria-label', found.label);
+      btnMode.dataset.tooltip = found.label;
     }
     writeMusicState({ mode: currentMode });
   }
@@ -646,69 +731,88 @@ function initMusic() {
   function applyVolume(vol, muted) {
     audio.volume = clamp(vol, 0, 1);
     audio.muted = Boolean(muted);
-    if (volumeSlider) volumeSlider.value = String(Math.round(audio.volume * 100));
-    if (muteBtn) {
-      const silent = audio.muted || audio.volume === 0;
-      muteBtn.innerHTML = silent ? MUSIC_ICONS.muted : MUSIC_ICONS.volume;
-      muteBtn.setAttribute('aria-label', audio.muted ? '取消静音' : '静音');
+    const silent = audio.muted || audio.volume === 0;
+    toggleHidden(iconVolOn, silent);
+    toggleHidden(iconVolOff, !silent);
+    if (btnVolume) btnVolume.setAttribute('aria-label', audio.muted ? '取消静音' : '静音');
+    const pct = Math.round(audio.volume * 100);
+    if (volumeBar) volumeBar.style.width = pct + '%';
+    if (volumeTrack) {
+      volumeTrack.setAttribute('aria-valuenow', String(pct));
+      const th = volumeTrack.querySelector('.music-player__volume-thumb');
+      if (th) th.style.left = pct + '%';
+      if (volumeBubble) {
+        volumeBubble.textContent = pct + '%';
+        volumeBubble.style.left = pct + '%';
+      }
     }
     writeMusicState({ volume: audio.volume, muted: audio.muted });
   }
 
   /* ---------- 恢复上次状态 ---------- */
   const st = musicState;
-  const startIdx = clamp(Number.isInteger(st.track) ? st.track : 0, 0, trackCount - 1);
-  setTrack(startIdx);
+  setTrack(clamp(Number.isInteger(st.track) ? st.track : 0, 0, trackCount - 1));
   applyVolume(typeof st.volume === 'number' ? st.volume : 0.8, Boolean(st.muted));
   applyMode(st.mode);
   if (typeof st.time === 'number' && st.time > 0) pendingSeek = st.time;
   if (st.playing) tryPlay();
-
-  /* ---------- 面板显隐：hover 展开/离开收起 + 点击 toggle ---------- */
-  const canHover = window.matchMedia('(hover: hover)').matches;
-  let hoverCloseTimer = 0;
-  const cancelHoverClose = () => {
-    window.clearTimeout(hoverCloseTimer);
-    hoverCloseTimer = 0;
-  };
-  const scheduleHoverClose = () => {
-    cancelHoverClose();
-    // 140ms 缓冲：给指针穿过唱片与面板之间的间隙留时间，进入面板时取消
-    hoverCloseTimer = window.setTimeout(() => {
-      musicPanel.classList.remove('open');
-      hoverCloseTimer = 0;
-    }, 140);
-  };
-
-  disc.addEventListener('click', () => {
-    if (musicPanel.classList.contains('open')) musicPanel.classList.remove('open');
-    else musicPanel.classList.add('open');
+  requestAnimationFrame(() => {
+    moveIndicator();
+    window.setTimeout(moveIndicator, 80);
   });
-  if (panelClose) {
-    panelClose.addEventListener('click', () => musicPanel.classList.remove('open'));
-  }
-  if (canHover) {
-    [disc, musicPanel].forEach((el) => {
-      el.addEventListener('pointerenter', (event) => {
-        if (event.pointerType === 'touch') return;
-        cancelHoverClose();
-        musicPanel.classList.add('open');
-      });
-      el.addEventListener('pointerleave', (event) => {
-        if (event.pointerType === 'touch') return;
-        scheduleHoverClose();
-      });
+
+  /* ---------- 交互：disc / panel / tabs / 按钮 ---------- */
+  discEl.addEventListener('click', () => {
+    if (widget.dataset.state === 'bar') setState('disc');
+    else setState('bar');
+  });
+  if (btnPlaylist) {
+    btnPlaylist.addEventListener('click', () => {
+      if (widget.dataset.state === 'disc') setState('bar');
+      setPanel(!panelOpen);
+      if (!panelOpen && widget.dataset.state === 'bar') return;
+      if (widget.dataset.panel === 'open') switchTab('playlist');
     });
   }
-  if (playBtn) {
-    playBtn.addEventListener('click', () => {
-      if (!audio.getAttribute('src')) {
-        disc.classList.toggle('playing');
-        return;
+  if (btnLyrics) {
+    btnLyrics.addEventListener('click', () => {
+      if (panelOpen && tabLyrics && tabLyrics.classList.contains('is-active')) {
+        setPanel(false);
+        switchTab('playlist');
+      } else {
+        if (widget.dataset.state === 'disc') setState('bar');
+        setPanel(true);
+        switchTab('lyrics');
       }
+    });
+  }
+  if (tabPlaylist) tabPlaylist.addEventListener('click', () => switchTab('playlist'));
+  if (tabLyrics) tabLyrics.addEventListener('click', () => switchTab('lyrics'));
+  if (btnTrans) {
+    btnTrans.addEventListener('click', () => {
+      transIndex = (transIndex + 1) % 3;
+      transIcons.forEach((icon, i) => toggleHidden(icon, i !== transIndex));
+      btnTrans.dataset.tooltip = MUSIC_TRANS_MODES[transIndex];
+      btnTrans.setAttribute('aria-label', MUSIC_TRANS_MODES[transIndex]);
+    });
+  }
+  if (btnPlay) {
+    btnPlay.addEventListener('click', () => {
+      if (!audio.getAttribute('src')) return;
       if (audio.paused) tryPlay();
       else audio.pause();
     });
+  }
+  if (btnPrev) btnPrev.addEventListener('click', () => skipTo(-1));
+  if (btnNext) btnNext.addEventListener('click', () => skipTo(1));
+  if (btnMode) {
+    btnMode.addEventListener('click', () => {
+      const idx = MUSIC_MODES.findIndex((m) => m.key === currentMode);
+      applyMode(MUSIC_MODES[(idx + 1) % MUSIC_MODES.length].key);
+    });
+  }
+  if (btnVolume) {
+    btnVolume.addEventListener('click', () => applyVolume(audio.volume, !audio.muted));
   }
   rows.forEach((row, index) => {
     row.addEventListener('click', () => {
@@ -722,63 +826,152 @@ function initMusic() {
     });
   });
 
-  const prevCtrl = musicPanel.querySelector('[aria-label="上一首"]');
-  const nextCtrl = musicPanel.querySelector('[aria-label="下一首"]');
-  if (prevCtrl) prevCtrl.addEventListener('click', () => skipTo(-1));
-  if (nextCtrl) nextCtrl.addEventListener('click', () => skipTo(1));
+  /* ---------- hover 展开 / 离开收起 + 点击外部收起 ---------- */
+  const canHover = window.matchMedia('(hover: hover)').matches;
+  const cancelHoverClose = () => {
+    window.clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = 0;
+  };
+  const scheduleHoverClose = () => {
+    cancelHoverClose();
+    hoverCloseTimer = window.setTimeout(() => {
+      if (widget.dataset.state === 'bar') {
+        if (panelOpen) setPanel(false);
+        setState('disc');
+      }
+      hoverCloseTimer = 0;
+    }, 160);
+  };
+  if (canHover) {
+    [discEl, card].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') return;
+        cancelHoverClose();
+        if (widget.dataset.state === 'disc') setState('bar');
+      });
+      el.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'touch') return;
+        scheduleHoverClose();
+      });
+    });
+  }
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Node && widget.contains(event.target)) return;
+    if (panelOpen) setPanel(false);
+    if (widget.dataset.state === 'bar') setState('disc');
+  });
 
-  if (modeBtn) {
-    modeBtn.addEventListener('click', () => {
-      const idx = MUSIC_MODES.findIndex((m) => m.key === currentMode);
-      applyMode(MUSIC_MODES[(idx + 1) % MUSIC_MODES.length].key);
-    });
+  /* ---------- 拖拽移动位置（记忆 localStorage） ---------- */
+  const DRAG_IGNORE =
+    '.music-player__btn, .music-player__progress, .music-player__volume, .music-player__tab, .music-player__playlist-list, .music-player__lyrics-list';
+  const POS_KEY = 'music-player-pos';
+  let drag = null;
+
+  function applyPos(x, y) {
+    const r = widget.getBoundingClientRect();
+    const nx = clamp(x, 8, Math.max(8, window.innerWidth - r.width - 8));
+    const ny = clamp(y, 8, Math.max(8, window.innerHeight - r.height - 8));
+    widget.style.left = nx + 'px';
+    widget.style.top = ny + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+    return { x: nx, y: ny };
   }
-  if (volumeSlider) {
-    volumeSlider.addEventListener('input', () => {
-      const v = Number(volumeSlider.value) / 100;
-      applyVolume(v, v === 0 ? audio.muted : false);
-    });
-  }
-  if (muteBtn) {
-    muteBtn.addEventListener('click', () => {
-      applyVolume(audio.volume, !audio.muted);
-    });
-  }
+  try {
+    const savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    if (savedPos && typeof savedPos.x === 'number' && typeof savedPos.y === 'number') {
+      requestAnimationFrame(() => applyPos(savedPos.x, savedPos.y));
+    }
+  } catch (e) {}
+  widget.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest(DRAG_IGNORE)) return;
+    const r = widget.getBoundingClientRect();
+    drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY, x: r.left, y: r.top, moved: false };
+  });
+  widget.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.sx;
+    const dy = event.clientY - drag.sy;
+    if (!drag.moved && Math.sqrt(dx * dx + dy * dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      try {
+        widget.setPointerCapture(drag.id);
+      } catch (e) {}
+    }
+    applyPos(drag.x + dx, drag.y + dy);
+  });
+  const endDrag = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (drag.moved) {
+      suppressClick = true;
+      const r = widget.getBoundingClientRect();
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
+      } catch (e) {}
+      window.setTimeout(() => {
+        suppressClick = false;
+      }, 80);
+    }
+    drag = null;
+  };
+  widget.addEventListener('pointerup', endDrag);
+  widget.addEventListener('pointercancel', endDrag);
+  widget.addEventListener(
+    'click',
+    (event) => {
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    { capture: true }
+  );
+  window.addEventListener('resize', () => {
+    if (widget.style.left) {
+      const r = widget.getBoundingClientRect();
+      applyPos(r.left, r.top);
+    }
+  });
 
   /* ---------- 进度条 seek（点击 + 拖拽 + 键盘） ---------- */
   function seekFromPointer(event) {
-    if (!barWrap || !audio.duration) return;
-    const rect = barWrap.getBoundingClientRect();
+    if (!progressWrap || !audio.duration) return;
+    const rect = progressWrap.getBoundingClientRect();
     const pct = clamp((event.clientX - rect.left) / rect.width, 0, 1);
     audio.currentTime = pct * audio.duration;
     updateBar(pct * 100);
     if (trackTime) trackTime.textContent = fmt(audio.currentTime);
     persistPosition(true);
   }
-  if (barWrap) {
-    barWrap.addEventListener('pointerdown', (event) => {
+  if (progressWrap) {
+    progressWrap.addEventListener('pointerdown', (event) => {
       if (!audio.duration) return;
       seeking = true;
-      barWrap.classList.add('dragging');
+      progressWrap.classList.add('dragging');
       try {
-        barWrap.setPointerCapture(event.pointerId);
+        progressWrap.setPointerCapture(event.pointerId);
       } catch (e) {}
       seekFromPointer(event);
     });
-    barWrap.addEventListener('pointermove', (event) => {
+    progressWrap.addEventListener('pointermove', (event) => {
       if (seeking) seekFromPointer(event);
     });
     const endSeek = (event) => {
       if (!seeking) return;
       seeking = false;
-      barWrap.classList.remove('dragging');
+      progressWrap.classList.remove('dragging');
       try {
-        if (event.pointerId !== undefined) barWrap.releasePointerCapture(event.pointerId);
+        if (event.pointerId !== undefined) progressWrap.releasePointerCapture(event.pointerId);
       } catch (e) {}
     };
-    barWrap.addEventListener('pointerup', endSeek);
-    barWrap.addEventListener('pointercancel', endSeek);
-    barWrap.addEventListener('keydown', (event) => {
+    progressWrap.addEventListener('pointerup', endSeek);
+    progressWrap.addEventListener('pointercancel', endSeek);
+    progressWrap.addEventListener('keydown', (event) => {
       if (!audio.duration) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
@@ -790,19 +983,50 @@ function initMusic() {
     });
   }
 
+  /* ---------- 音量滑块（div slider，点击/拖拽/键盘） ---------- */
+  function setVolumeFromPointer(event) {
+    if (!volumeTrack) return;
+    const rect = volumeTrack.getBoundingClientRect();
+    const pct = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    applyVolume(pct, false);
+  }
+  if (volumeTrack) {
+    volumeTrack.addEventListener('pointerdown', (event) => {
+      volumeTrack.classList.add('dragging');
+      try {
+        volumeTrack.setPointerCapture(event.pointerId);
+      } catch (e) {}
+      setVolumeFromPointer(event);
+      event.stopPropagation();
+    });
+    volumeTrack.addEventListener('pointermove', (event) => {
+      if (volumeTrack.classList.contains('dragging')) setVolumeFromPointer(event);
+    });
+    const endVol = (event) => {
+      volumeTrack.classList.remove('dragging');
+      try {
+        if (event.pointerId !== undefined) volumeTrack.releasePointerCapture(event.pointerId);
+      } catch (e) {}
+    };
+    volumeTrack.addEventListener('pointerup', endVol);
+    volumeTrack.addEventListener('pointercancel', endVol);
+    volumeTrack.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        applyVolume(audio.volume + (event.key === 'ArrowLeft' ? -0.05 : 0.05), false);
+      }
+    });
+  }
+
   /* ---------- 音频事件 ---------- */
   audio.addEventListener('play', () => setPlaying(true));
   audio.addEventListener('pause', () => setPlaying(false));
   audio.addEventListener('playing', () => {
     errorStreak = 0;
-    if (musicRoot) musicRoot.classList.remove('is-buffering');
+    widget.classList.remove('is-buffering');
   });
-  audio.addEventListener('waiting', () => {
-    if (musicRoot) musicRoot.classList.add('is-buffering');
-  });
-  audio.addEventListener('canplay', () => {
-    if (musicRoot) musicRoot.classList.remove('is-buffering');
-  });
+  audio.addEventListener('waiting', () => widget.classList.add('is-buffering'));
+  audio.addEventListener('canplay', () => widget.classList.remove('is-buffering'));
   audio.addEventListener('loadedmetadata', () => {
     if (trackTotal) trackTotal.textContent = fmt(audio.duration);
     if (pendingSeek > 0 && audio.duration) {
