@@ -37,7 +37,8 @@
         {
           "name": "ChatGPT",
           "desc": "OpenAI 对话式 AI",
-          "url": "https://chatgpt.com"
+          "url": "https://chatgpt.com",
+          "logo": "/images/logos/groups/2/items/0/logo.png"
         },
         {
           "name": "Claude",
