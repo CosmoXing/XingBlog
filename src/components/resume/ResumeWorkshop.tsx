@@ -326,9 +326,7 @@ function ResumeList() {
       <header className="rw-hero">
         <div className="rw-hero-copy">
           <div className="eyebrow">Resume Workshop</div>
-          <h1>
-            简历工坊<span className="rw-hero-dot">.</span>
-          </h1>
+          <h1>简历工坊</h1>
           <p>
             可视化编辑，9 套模板，实时 A4 预览，一键导出 PDF / PNG / Markdown。
             所有数据只保存在你的浏览器里，不上传服务器。
