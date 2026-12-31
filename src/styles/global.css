@@ -292,8 +292,9 @@ html[data-theme="light"] .icon-moon{display:none}
 .music-player__volume-track.dragging .music-player__volume-bubble{opacity:1}
 
 /* 悬浮唱片按钮 */
-.music-player__disc{position:absolute;left:4px;bottom:-4px;width:80px;height:80px;border-radius:50%;display:grid;place-items:center;overflow:hidden;pointer-events:auto;cursor:grab;touch-action:none;border:4px solid var(--panel-bg);background:linear-gradient(150deg,#1b2c44,#0a101b 72%);box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 1px var(--border-2);transition:box-shadow .25s;z-index:2}
+.music-player__disc{position:absolute;left:4px;bottom:-4px;width:80px;height:80px;border-radius:50%;display:grid;place-items:center;overflow:hidden;pointer-events:auto;cursor:grab;touch-action:none;border:4px solid var(--panel-bg);background:linear-gradient(150deg,#1b2c44,#0a101b 72%);box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 1px var(--border-2);transition:box-shadow .25s,bottom .45s var(--mp-spring);z-index:2}
 .music-player__disc:hover{box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 1px var(--accent-line),0 0 0 5px var(--accent-soft)}
+.music-player-widget[data-state="bar"] .music-player__disc{bottom:30px}
 .music-player__disc:active{cursor:grabbing}
 .music-player__disc-art{display:grid;place-items:center;width:72px;height:72px;pointer-events:none}
 .music-player__disc-art svg{display:block}
@@ -302,6 +303,7 @@ html[data-theme="light"] .icon-moon{display:none}
 @media(max-width:520px){
   .music-player-widget{--mp-width:calc(100vw - 32px)}
   .music-player__disc{left:2px;bottom:-2px;width:68px;height:68px;border-width:3px}
+  .music-player-widget[data-state="bar"] .music-player__disc{bottom:34px}
   .music-player__disc-art{width:60px;height:60px}
   .music-player__disc-art svg{width:60px;height:60px}
   .music-player__info-surface{padding-left:78px}
