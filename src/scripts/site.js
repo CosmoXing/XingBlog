@@ -835,7 +835,11 @@ function initMusic() {
 
 function syncMusicVisibility() {
   const wrap = document.querySelector('.music');
-  if (wrap) wrap.classList.toggle('music-reading', window.location.pathname.startsWith('/posts/'));
+  if (!wrap) return;
+  const path = window.location.pathname;
+  // 简历页全端隐藏；文章页仅移动端隐藏（persist 元素跨页不更新属性，按路径校正）
+  wrap.classList.toggle('music-off', path.startsWith('/resume/'));
+  wrap.classList.toggle('music-reading', path.startsWith('/posts/'));
 }
 
 function syncFooterIo() {

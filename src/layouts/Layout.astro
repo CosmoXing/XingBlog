@@ -21,6 +21,7 @@ export interface Props {
   description?: string;
   active?: string;
   hideMusicMobile?: boolean;
+  hideMusic?: boolean;
   article?: ArticleMeta | null;
   ogImage?: string;
 }
@@ -30,6 +31,7 @@ const {
   description = SITE.description,
   active = '',
   hideMusicMobile = false,
+  hideMusic = false,
   article = null,
   ogImage = '/og/default.png'
 } = Astro.props;
@@ -132,7 +134,7 @@ const jsonLdText = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
     <Header active={active} />
     <slot />
     <Footer />
-    <MusicPlayer hideOnMobile={hideMusicMobile} />
+    <MusicPlayer hideOnMobile={hideMusicMobile} hideAll={hideMusic} />
     <SearchOverlay />
     <button class="to-top" id="toTop" type="button" aria-label="返回顶部">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>

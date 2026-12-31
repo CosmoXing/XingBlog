@@ -3,14 +3,15 @@ import { MUSIC } from '../consts';
 
 export interface Props {
   hideOnMobile?: boolean;
+  hideAll?: boolean;
 }
 
-const { hideOnMobile = false } = Astro.props;
+const { hideOnMobile = false, hideAll = false } = Astro.props;
 const first = MUSIC.tracks[0];
 const hasAudio = MUSIC.tracks.some((track) => track.src);
 ---
 
-<div class:list={['music', { 'music-reading': hideOnMobile }]} transition:persist="music">
+<div class:list={['music', { 'music-reading': hideOnMobile, 'music-off': hideAll }]} transition:persist="music">
   <div class="disc-wrap">
     <div class="panel" id="musicPanel">
       <div class="panel-head">

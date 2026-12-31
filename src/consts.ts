@@ -17,6 +17,7 @@ export const NAV = [
   { label: '归档', href: '/archive/', key: 'archive' },
   { label: '动态', href: '/moments/', key: 'moments' },
   { label: '网址导航', href: '/compass/', key: 'compass' },
+  { label: '简历', href: '/resume/', key: 'resume' },
   { label: '关于', href: '/about/', key: 'about' }
 ];
 

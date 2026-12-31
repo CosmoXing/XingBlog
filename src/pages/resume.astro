@@ -1,0 +1,180 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { SITE } from '../consts';
+
+// public/resume.pdf 存在时才显示「下载 PDF」按钮
+const pdfExists = fs.existsSync(path.resolve(process.cwd(), 'public/resume.pdf'));
+
+/* ⚠️ 以下均为占位内容，审核后请替换为真实信息 */
+const CONTACTS = [
+  { icon: 'mail', label: SITE.email, href: `mailto:${SITE.email}` },
+  { icon: 'github', label: 'github.com/CosmoXing', href: SITE.github },
+  { icon: 'compass', label: '中国 · 城市（占位）' }
+];
+
+const SKILLS = [
+  { group: '前端开发', detail: 'HTML / CSS / JavaScript (ES2015+)，TypeScript，Vue / React，组件化与状态管理' },
+  { group: '工程与工具', detail: 'Vite / Webpack，Git 协作，CI/CD，性能优化与 Lighthouse 调优' },
+  { group: '后端与数据', detail: 'Node.js 服务开发，SQL / Redis 基础，RESTful API 设计' },
+  { group: '设计与协作', detail: 'Figma 还原与切图规范，敏捷协作，技术文档撰写' }
+];
+
+const EXPERIENCE = [
+  {
+    date: '2024.07 — 至今',
+    title: '某某科技有限公司',
+    role: '前端工程师（占位）',
+    points: [
+      '负责核心产品的前端架构与迭代，主导页面性能优化，首屏加载时间下降约 40%（占位数据）',
+      '搭建团队组件库与规范文档，减少重复开发工作量（占位描述）',
+      '与设计、后端协作推动需求落地，参与技术方案评审（占位描述）'
+    ]
+  },
+  {
+    date: '2022.07 — 2024.06',
+    title: '某某互联网公司',
+    role: '前端开发（占位）',
+    points: [
+      '参与官网与运营活动页开发，覆盖 PC 与移动端适配（占位描述）',
+      '封装通用业务组件，维护构建脚本与部署流程（占位描述）'
+    ]
+  }
+];
+
+const PROJECTS = [
+  {
+    date: '2026.10',
+    title: '深空观测站 · 个人博客',
+    role: '独立开发',
+    points: [
+      'Astro 5 + Content Collections 静态架构，Cloudflare Pages 托管',
+      '实现星野 Canvas、双主题代码高亮、全文搜索、View Transitions 跨页续播音乐',
+      '构建时生成 OG 分享图（satori + resvg），完善 SEO（JSON-LD / RSS 全文 / sitemap）'
+    ]
+  },
+  {
+    date: '2025.05',
+    title: '某某管理系统',
+    role: '前端负责人（占位）',
+    points: ['权限系统与动态路由设计，表格/表单密集型中后台页面（占位描述）']
+  }
+];
+
+const EDUCATION = [
+  { date: '2018.09 — 2022.06', title: '某某大学', role: '计算机科学与技术 · 本科（占位）' }
+];
+---
+
+<Layout title="简历" description="CosmoXing 的个人简历。" active="resume" hideMusic hideMusicMobile>
+  <main class="page-main resume-page">
+    <header class="page-head resume-head">
+      <div class="eyebrow">Resume / CV</div>
+      <h1>{SITE.author} · 简历</h1>
+      <p>前端开发工程师。以下为占位内容，替换为真实信息后即可使用。</p>
+      <div class="resume-actions">
+        <button class="btn btn-primary" type="button" id="printResume">
+          打印 / 导出 PDF
+        </button>
+        {pdfExists && <a class="btn btn-ghost" href="/resume.pdf" target="_blank" rel="noopener">下载 PDF</a>}
+      </div>
+    </header>
+
+    <div class="about-card resume-card">
+      <section class="about-section">
+        <div class="resume-contact">
+          {
+            CONTACTS.map((c) =>
+              c.href ? (
+                <a href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel={c.href.startsWith('http') ? 'noopener' : undefined}>
+                  <Icon name={c.icon} size={13} />
+                  {c.label}
+                </a>
+              ) : (
+                <span>
+                  <Icon name={c.icon} size={13} />
+                  {c.label}
+                </span>
+              )
+            )
+          }
+          <span><Icon name="resume" size={13} />求职意向：前端开发工程师（占位）</span>
+        </div>
+
+        <section class="resume-sec">
+          <h3>技能 <span class="en">Skills</span></h3>
+          {
+            SKILLS.map((s) => (
+              <div class="skill-group">
+                <b>{s.group}</b>
+                <span>{s.detail}</span>
+              </div>
+            ))
+          }
+        </section>
+
+        <section class="resume-sec">
+          <h3>工作经历 <span class="en">Experience</span></h3>
+          {
+            EXPERIENCE.map((item) => (
+              <div class="resume-item">
+                <time>{item.date}</time>
+                <div>
+                  <h4>
+                    {item.title}<span class="role">{item.role}</span>
+                  </h4>
+                  <ul>
+                    {item.points.map((p) => <li>{p}</li>)}
+                  </ul>
+                </div>
+              </div>
+            ))
+          }
+        </section>
+
+        <section class="resume-sec">
+          <h3>项目经历 <span class="en">Projects</span></h3>
+          {
+            PROJECTS.map((item) => (
+              <div class="resume-item">
+                <time>{item.date}</time>
+                <div>
+                  <h4>
+                    {item.title}<span class="role">{item.role}</span>
+                  </h4>
+                  <ul>
+                    {item.points.map((p) => <li>{p}</li>)}
+                  </ul>
+                </div>
+              </div>
+            ))
+          }
+        </section>
+
+        <section class="resume-sec">
+          <h3>教育背景 <span class="en">Education</span></h3>
+          {
+            EDUCATION.map((item) => (
+              <div class="resume-item">
+                <time>{item.date}</time>
+                <div>
+                  <h4>
+                    {item.title}<span class="role">{item.role}</span>
+                  </h4>
+                </div>
+              </div>
+            ))
+          }
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline>
+    document.getElementById('printResume')?.addEventListener('click', function () {
+      window.print();
+    });
+  </script>
+</Layout>
