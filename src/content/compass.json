@@ -15,11 +15,6 @@
       "group": "在线工具",
       "items": [
         {
-          "name": "ITDOG",
-          "desc": "在线测速 / Ping / TCPing 工具箱",
-          "url": "https://www.itdog.cn"
-        },
-        {
           "name": "Squoosh",
           "desc": "在线图片压缩，支持多格式",
           "url": "https://squoosh.app"
