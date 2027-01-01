@@ -1,0 +1,12 @@
+{
+  "title": "简历工坊",
+  "summary": "浏览器里的可视化简历编辑器：9 套模板、A4 实时预览与分页参考线、六种导出与本地备份，所有数据不出本机。",
+  "category": "tool",
+  "phase": "building",
+  "technologies": ["React", "Zustand", "html2canvas-pro", "jsPDF"],
+  "featured": false,
+  "repository": "https://github.com/CosmoXing/XingBlog",
+  "homepage": "https://blog.cosmoxing.com/resume/",
+  "year": "2026",
+  "order": 2
+}

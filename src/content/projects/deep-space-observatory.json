@@ -1,0 +1,12 @@
+{
+  "title": "深空观测站",
+  "summary": "这座博客本身：三栏观测站布局、星野 Canvas、无刷新导航、构建期生成的 OG 分享图，以及一套贯穿全站的深空视觉语言。",
+  "category": "site",
+  "phase": "building",
+  "technologies": ["Astro", "TypeScript", "Canvas", "Cloudflare Pages"],
+  "featured": true,
+  "repository": "https://github.com/CosmoXing/XingBlog",
+  "homepage": "https://blog.cosmoxing.com",
+  "year": "2026",
+  "order": 1
+}

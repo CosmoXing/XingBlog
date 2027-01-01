@@ -1,0 +1,11 @@
+{
+  "title": "星野画布",
+  "summary": "首屏星空的实现：呼吸透明度、偶发流星与省电策略，整段渲染逻辑装进 60 行代码。",
+  "category": "experiment",
+  "phase": "shipped",
+  "technologies": ["Canvas", "requestAnimationFrame"],
+  "featured": false,
+  "homepage": "https://blog.cosmoxing.com/posts/tech/canvas-starfield/",
+  "year": "2026",
+  "order": 3
+}

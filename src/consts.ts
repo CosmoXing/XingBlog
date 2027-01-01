@@ -16,10 +16,18 @@ export const NAV = [
   { label: '首页', href: '/', key: 'home' },
   { label: '归档', href: '/archive/', key: 'archive' },
   { label: '动态', href: '/moments/', key: 'moments' },
+  { label: '项目', href: '/projects/', key: 'projects' },
   { label: '网址导航', href: '/compass/', key: 'compass' },
   { label: '简历', href: '/resume/', key: 'resume' },
   { label: '关于', href: '/about/', key: 'about' }
 ];
+
+/** 项目页分类的展示顺序与图标 */
+export const PROJECT_CATEGORIES = [
+  { key: 'site', label: '站点', icon: 'home' },
+  { key: 'tool', label: '工具', icon: 'wrench' },
+  { key: 'experiment', label: '实验', icon: 'flask' }
+] as const;
 
 export const CATEGORIES = ['技术', '生活', '读书', '随笔'] as const;
 

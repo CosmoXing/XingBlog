@@ -23,4 +23,20 @@ const moments = defineCollection({
   })
 });
 
-export const collections = { blog, moments };
+const projects = defineCollection({
+  loader: glob({ pattern: '**/*.json', base: './src/content/projects' }),
+  schema: z.object({
+    title: z.string(),
+    summary: z.string(),
+    category: z.enum(['site', 'tool', 'experiment']),
+    phase: z.enum(['building', 'shipped']),
+    technologies: z.array(z.string()).default([]),
+    featured: z.boolean().default(false),
+    repository: z.string().optional(),
+    homepage: z.string().optional(),
+    year: z.string().optional(),
+    order: z.number().default(0)
+  })
+});
+
+export const collections = { blog, moments, projects };

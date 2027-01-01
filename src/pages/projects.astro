@@ -1,0 +1,189 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { PROJECT_CATEGORIES } from '../consts';
+
+type ProjectEntry = {
+  id: string;
+  data: {
+    title: string;
+    summary: string;
+    category: 'site' | 'tool' | 'experiment';
+    phase: 'building' | 'shipped';
+    technologies: string[];
+    featured: boolean;
+    repository?: string;
+    homepage?: string;
+    year?: string;
+    order: number;
+  };
+};
+
+const projects = ((await getCollection('projects')) as ProjectEntry[]).sort(
+  (a, b) => Number(b.data.featured) - Number(a.data.featured) || a.data.order - b.data.order
+);
+
+const PHASE_LABELS: Record<ProjectEntry['data']['phase'], string> = {
+  building: '构建中',
+  shipped: '已发布'
+};
+
+// 分类 chips 只展示当前有项目的分类，顺序沿用 PROJECT_CATEGORIES 的约定
+const usedCategories = new Set(projects.map((p) => p.data.category));
+const categories = PROJECT_CATEGORIES.filter((c) => usedCategories.has(c.key));
+
+const CATEGORY_ICONS: Record<string, string> = Object.fromEntries(
+  PROJECT_CATEGORIES.map((c) => [c.key, c.icon])
+);
+
+const searchIndex = (p: ProjectEntry) =>
+  [p.data.title, p.data.summary, p.data.technologies.join(' '), p.data.year ?? '']
+    .join(' ')
+    .toLowerCase();
+---
+
+<Layout title="项目" description="持续打磨的作品、实验与系统。" active="projects" hideMusicMobile>
+  <main class="page-main">
+    <header class="page-head">
+      <div class="eyebrow">Projects</div>
+      <h1>项目<span class="count">{projects.length} ITEMS</span></h1>
+      <p>持续打磨的作品、实验与系统。</p>
+    </header>
+
+    <div class="projects-page" data-projects>
+      <div class="projects-tools">
+        <div class="projects-toolbar">
+          <label class="projects-search">
+            <Icon name="search" size={14} />
+            <input
+              id="projectSearch"
+              type="search"
+              placeholder="搜索项目、技术栈…"
+              aria-label="搜索项目"
+              autocomplete="off"
+            />
+          </label>
+          <div class="projects-chips" role="group" aria-label="按分类筛选">
+            {
+              categories.map((c) => (
+                <button type="button" class="projects-chip" data-category={c.key} aria-pressed="false">
+                  <Icon name={c.icon} size={13} />
+                  {c.label}
+                </button>
+              ))
+            }
+          </div>
+          <p class="projects-count" id="projectCount" aria-live="polite">{projects.length} 个项目</p>
+        </div>
+      </div>
+
+      <div class="projects-grid" id="projectGrid" aria-live="polite">
+        {
+          projects.map((p) => {
+            const cat = PROJECT_CATEGORIES.find((c) => c.key === p.data.category);
+            return (
+              <article
+                class:list={[
+                  'project-card',
+                  { 'project-card--featured': p.data.featured },
+                  `project-card--${p.data.phase}`
+                ]}
+                data-category={p.data.category}
+                data-search={searchIndex(p)}
+              >
+                <div class="project-card-head">
+                  <span class="project-card-icon" aria-hidden="true">
+                    <Icon name={CATEGORY_ICONS[p.data.category] ?? 'project'} size={18} />
+                  </span>
+                  <div class="project-card-heading">
+                    <div class="project-card-title-row">
+                      <h2 class="project-card-title">{p.data.title}</h2>
+                      {p.data.year && <span class="project-card-year">{p.data.year}</span>}
+                      {p.data.featured && <span class="project-card-badge">置顶</span>}
+                    </div>
+                    {cat && <span class="project-card-cat">{cat.label}</span>}
+                  </div>
+                  <span class="project-card-phase" data-phase={p.data.phase}>
+                    <i aria-hidden="true" />
+                    {PHASE_LABELS[p.data.phase]}
+                  </span>
+                </div>
+                <p class="project-card-summary">{p.data.summary}</p>
+                {p.data.technologies.length > 0 && (
+                  <ul class="project-card-tech" aria-label="技术栈">
+                    {p.data.technologies.map((tech) => (
+                      <li>{tech}</li>
+                    ))}
+                  </ul>
+                )}
+                <div class="project-card-actions">
+                  {p.data.repository && (
+                    <a href={p.data.repository} target="_blank" rel="noopener noreferrer">
+                      <Icon name="github" size={13} />
+                      查看源码
+                    </a>
+                  )}
+                  {p.data.homepage && (
+                    <a href={p.data.homepage} target="_blank" rel="noopener noreferrer">
+                      <Icon name="arrow" size={13} />
+                      在线访问
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })
+        }
+        <p class="projects-empty" id="projectEmpty" hidden>
+          没有找到匹配的项目，换个关键词或分类试试。
+        </p>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // 项目页筛选：搜索 + 分类 chips + 计数（ClientRouter 下 astro:page-load 首次加载也会触发）
+  function initProjectsPage() {
+    const root = document.querySelector('[data-projects]');
+    if (!root || root.dataset.cxProjectsBound) return;
+    root.dataset.cxProjectsBound = '1';
+
+    const input = root.querySelector<HTMLInputElement>('#projectSearch');
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.projects-chip'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('.project-card'));
+    const count = root.querySelector('#projectCount');
+    const empty = root.querySelector('#projectEmpty');
+    const active = new Set<string>();
+
+    const apply = () => {
+      const query = (input?.value ?? '').trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const catOk = active.size === 0 || active.has(card.dataset.category ?? '');
+        const textOk = !query || (card.dataset.search ?? '').includes(query);
+        const visible = catOk && textOk;
+        card.hidden = !visible;
+        if (visible) shown += 1;
+      }
+      if (count) count.textContent = `${shown} 个项目`;
+      if (empty) empty.hidden = shown !== 0;
+    };
+
+    input?.addEventListener('input', apply);
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        const on = chip.getAttribute('aria-pressed') === 'true';
+        chip.setAttribute('aria-pressed', String(!on));
+        const key = chip.dataset.category ?? '';
+        if (on) active.delete(key);
+        else active.add(key);
+        apply();
+      });
+    }
+  }
+
+  document.addEventListener('astro:page-load', initProjectsPage);
+  initProjectsPage();
+</script>

@@ -223,6 +223,51 @@ export default config({
           extension: 'md'
         })
       }
+    }),
+    projects: collection({
+      label: '项目',
+      slugField: 'title',
+      path: 'src/content/projects/*',
+      format: { data: 'json' },
+      schema: {
+        title: fields.slug({ name: { label: '名称' } }),
+        summary: fields.text({
+          label: '简介',
+          description: '一两句话说明它是什么、做到了什么',
+          multiline: true,
+          validation: { isRequired: true }
+        }),
+        category: fields.select({
+          label: '分类',
+          options: [
+            { label: '站点', value: 'site' },
+            { label: '工具', value: 'tool' },
+            { label: '实验', value: 'experiment' }
+          ],
+          defaultValue: 'tool'
+        }),
+        phase: fields.select({
+          label: '阶段',
+          description: '构建中=仍在打磨，已发布=可正常使用',
+          options: [
+            { label: '构建中', value: 'building' },
+            { label: '已发布', value: 'shipped' }
+          ],
+          defaultValue: 'building'
+        }),
+        technologies: fields.array(fields.text({ label: '技术' }), {
+          label: '技术栈',
+          itemLabel: (props) => props.value
+        }),
+        featured: fields.checkbox({ label: '置顶展示', defaultValue: false }),
+        repository: fields.url({ label: '源码地址（可选）' }),
+        homepage: fields.url({ label: '在线地址（可选）' }),
+        year: fields.text({ label: '年份（可选）' }),
+        order: fields.number({
+          label: '排序',
+          description: '数字越小越靠前'
+        })
+      }
     })
   }
 });
