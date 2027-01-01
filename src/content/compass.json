@@ -15,21 +15,6 @@
       "group": "在线工具",
       "items": [
         {
-          "name": "Squoosh",
-          "desc": "在线图片压缩，支持多格式",
-          "url": "https://squoosh.app"
-        },
-        {
-          "name": "PhotoPea",
-          "desc": "浏览器里的 Photoshop",
-          "url": "https://www.photopea.com"
-        },
-        {
-          "name": "Regex101",
-          "desc": "正则表达式在线调试与讲解",
-          "url": "https://regex101.com"
-        },
-        {
           "name": "TravelDiary",
           "url": "https://cosmoxing.github.io/TravelDiary/"
         }
