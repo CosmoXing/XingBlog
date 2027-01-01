@@ -28,6 +28,10 @@
           "name": "Regex101",
           "desc": "正则表达式在线调试与讲解",
           "url": "https://regex101.com"
+        },
+        {
+          "name": "TravelDiary",
+          "url": "https://cosmoxing.github.io/TravelDiary/"
         }
       ]
     },
